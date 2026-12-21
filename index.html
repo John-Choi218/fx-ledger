@@ -251,6 +251,13 @@
     .date-range { gap: 4px; }
     .date-range input[type="date"] { padding: 0 4px; font-size: 12px; }
   }
+  /* completed-trades list inside the 완료 현황 card */
+  .done-range-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--fill); min-width: 0; }
+  .done-range-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .done-range-title { font-size: 12.5px; font-weight: 700; line-height: 1.4; color: var(--quiet); }
+  .done-range-scroll { max-height: min(60vh, 460px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 2px; scrollbar-width: thin; }
+  .done-range-scroll .trade-row { flex: none; }
+  .done-range-scroll .empty { padding: 14px 4px 4px; }
 
   /* asset allocation */
   .alloc-list { display: flex; flex-direction: column; gap: 6px; }
@@ -761,6 +768,12 @@
             <div class="stat-v" id="doneAnnualPct">—</div>
             <div class="stat-sub" id="doneAnnualSub">—</div>
           </div>
+        </div>
+        <div class="done-range-block">
+          <div class="done-range-head">
+            <span class="done-range-title">기간 내 완료 내역</span>
+          </div>
+          <div class="trade-list done-range-scroll" id="doneRangeList" aria-label="기간 내 완료 거래 목록"></div>
         </div>
       </section>
 
@@ -1396,8 +1409,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var p2 = function (n) { return String(n).padStart(2, '0'); };
     return { from: py + '-' + p2(pm) + '-' + p2(pd), to: to };
   }
-  // 완료 거래 중 sellDate가 [from, to] 안에 드는 것만 집계 + 단순 연환산 수익률
-  function doneRangeStats(dones, from, to) {
+  // 완료 거래 중 sellDate가 [from, to] 안에 드는 항목만 골라낸다 (양끝 포함, from > to면 잘못된 기간).
+  function filterDonesByRange(dones, from, to) {
     from = typeof from === 'string' ? from : '';
     to = typeof to === 'string' ? to : '';
     var invalid = !!(from && to && from > to);
@@ -1406,10 +1419,27 @@ function renderDoneTab_(book, cur, dones, stamp) {
       var d = dones[id];
       if (d && typeof d === 'object') list.push(d);
     });
-    var items = invalid ? [] : list.filter(function (d) {
+    if (invalid) return { valid: false, items: [] };
+    var items = list.filter(function (d) {
       var sd = typeof d.sellDate === 'string' ? d.sellDate : '';
       return (!from || sd >= from) && (!to || sd <= to);
     });
+    return { valid: true, items: items };
+  }
+  function compareDoneDesc(a, b) {
+    return String(b.sellDate || '').localeCompare(String(a.sellDate || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id || '').localeCompare(String(a.id || ''));
+  }
+  // 완료 현황 기간 목록: 기간에 드는 완료 거래를 최신 완료일순으로.
+  function doneRangeList(dones, from, to) {
+    return filterDonesByRange(dones, from, to).items.slice().sort(compareDoneDesc);
+  }
+  // 완료 거래 중 sellDate가 [from, to] 안에 드는 것만 집계 + 단순 연환산 수익률
+  function doneRangeStats(dones, from, to) {
+    from = typeof from === 'string' ? from : '';
+    to = typeof to === 'string' ? to : '';
+    var res = filterDonesByRange(dones, from, to);
+    var invalid = !res.valid;
+    var items = res.items;
     var cost = 0, pnl = 0;
     items.forEach(function (d) {
       cost += Number(d.cost) || 0;
@@ -1903,7 +1933,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
     heroRemain: $('heroRemain'), heroRemainSub: $('heroRemainSub'),
     doneSub: $('doneSub'), donePnl: $('donePnl'), donePct: $('donePct'),
-    doneFrom: $('doneFrom'), doneTo: $('doneTo'), doneAnnualPct: $('doneAnnualPct'), doneAnnualSub: $('doneAnnualSub'), doneRangeWarn: $('doneRangeWarn'),
+    doneFrom: $('doneFrom'), doneTo: $('doneTo'), doneAnnualPct: $('doneAnnualPct'), doneAnnualSub: $('doneAnnualSub'), doneRangeWarn: $('doneRangeWarn'), doneRangeList: $('doneRangeList'),
     allocTotalLabel: $('allocTotalLabel'), allocStock: $('allocStock'),
     allocCash: $('allocCash'), allocWire: $('allocWire'),
     allocCashUnit: $('allocCashUnit'), allocWireUnit: $('allocWireUnit'),
@@ -1993,14 +2023,18 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function doneRowHtml(d, cur) {
     var badges = d.partial ? '<span class="badges"><span class="badge">분할 매도</span></span>' : '';
+    var buySub = d.date ? '<span class="small quiet">매수 ' + dateDot(d.date) + '</span>' : '';
+    var diff = (Number(d.sellRate) || 0) - (Number(d.buyRate) || 0);
+    var diffPct = Number(d.buyRate) > 0 ? diff / Number(d.buyRate) * 100 : 0;
+    var rateSub = '<span class="small ' + pnlClass(diff) + '">환율 ' + fmtSignedRate(diff) + ' (' + fmtPct(diffPct) + ')</span>';
     return '<button type="button" class="trade-row" data-open-done="' + esc(d.id) + '">' +
       '<span class="trade-top">' +
         '<span class="trade-date">완료일 ' + dateDot(d.sellDate) + '</span>' + badges +
         '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</span>' +
       '<span class="trade-grid">' +
-        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + fmtRate(d.buyRate) + '</span></span>' +
-        '<span class="trade-cell"><span class="k">매도가</span><span class="v">' + fmtRate(d.sellRate) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + fmtRate(d.buyRate) + '</span>' + buySub + '</span>' +
+        '<span class="trade-cell"><span class="k">매도가</span><span class="v">' + fmtRate(d.sellRate) + '</span>' + rateSub + '</span>' +
         '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtFx(d.fx, cur) + '</span></span>' +
         '<span class="trade-cell"><span class="k">확정 손익</span><span class="v ' + pnlClass(d.pnl) + '">' + fmtSignedWon(d.pnl) + ' <span class="small">(' + fmtPct(d.pnlPct) + ')</span></span></span>' +
       '</span>' +
@@ -2129,7 +2163,23 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (els.doneAnnualSub) {
       els.doneAnnualSub.textContent = (st.doneValid && st.doneDays > 0) ? ('기간 ' + st.doneDays + '일 기준') : '—';
     }
+    renderDoneRange(s);
     renderAllocOutputs(st, cur);
+  }
+  function renderDoneRange(s) {
+    if (!els.doneRangeList) return;
+    var cur = CUR[state.cur];
+    var res = filterDonesByRange(s.dones, state.doneFrom, state.doneTo);
+    if (!res.valid) {
+      els.doneRangeList.innerHTML = '<div class="empty">조회 기간을 확인해 주세요.</div>';
+      return;
+    }
+    var items = res.items.slice().sort(compareDoneDesc);
+    if (!items.length) {
+      els.doneRangeList.innerHTML = '<div class="empty">이 기간에 완료된 거래가 없어요.</div>';
+      return;
+    }
+    els.doneRangeList.innerHTML = items.map(function (d) { return doneRowHtml(d, cur); }).join('');
   }
   function renderActive(s) {
     var cur = CUR[state.cur], cfg = s.cfg;
@@ -2153,7 +2203,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function renderDone(s) {
     var cur = CUR[state.cur];
     var list = Object.keys(s.dones).map(function (id) { return s.dones[id]; });
-    list.sort(function (a, b) { return String(b.sellDate || '').localeCompare(String(a.sellDate || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id)); });
+    list.sort(compareDoneDesc);
     els.doneListSub.textContent = '완료 ' + list.length + '건';
     if (!list.length) {
       els.doneList.innerHTML = '<div class="empty">완료된 거래가 없어요.<br>진행 중 거래를 매도하면 여기에 기록됩니다.</div>';
@@ -3587,6 +3637,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var b = e.target && e.target.closest ? e.target.closest('[data-open-done]') : null;
     if (b) openSheet('done', b.getAttribute('data-open-done'));
   });
+  if (els.doneRangeList) {
+    els.doneRangeList.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-open-done]') : null;
+      if (b) openSheet('done', b.getAttribute('data-open-done'));
+    });
+  }
   function onDoneRangeChange() {
     state.doneFrom = els.doneFrom ? els.doneFrom.value || '' : '';
     state.doneTo = els.doneTo ? els.doneTo.value || '' : '';
@@ -3665,6 +3721,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     calcStats: function (code, from, to) { return calcStats(snap(code || state.cur), from, to); },
     defaultDoneRange: defaultDoneRange,
     doneRangeStats: doneRangeStats,
+    doneRangeList: doneRangeList,
     planRounds: planRounds,
     populateInputs: function () { populateInputs(snap(state.cur)); },
     render: render,
