@@ -1,0 +1,2231 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>달러·엔화 투자 장부</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --up: #C81E1E;
+    --down: #1D4ED8;
+    --ok-text: #15803D;
+    --ok-bg: #E7F6EC;
+    --warn-text: #B45309;
+    --danger-text: #B91C1C;
+    --danger: #DC2626;
+    --danger-on: #FFFFFF;
+    --short-text: #B45309;
+    --short-bg: #FDF0DD;
+    --stock-text: #15803D;
+    --stock-bg: #E7F6EC;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --up: #F87171;
+      --down: #60A5FA;
+      --ok-text: #4ADE80;
+      --ok-bg: rgb(74 222 128 / .14);
+      --warn-text: #FBBF24;
+      --danger-text: #FCA5A5;
+      --danger: #DC2626;
+      --danger-on: #FFFFFF;
+      --short-text: #FBBF24;
+      --short-bg: rgb(251 191 36 / .14);
+      --stock-text: #4ADE80;
+      --stock-bg: rgb(74 222 128 / .14);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  html.sheet-open, html.sheet-open body { overflow: hidden; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font-family: inherit; }
+  .quiet { color: var(--quiet); }
+  .small { font-size: 12px; line-height: 1.4; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .warn { color: var(--warn-text) !important; }
+
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  @media (min-width: 760px) {
+    .wrap { padding: 24px 24px calc(48px + env(safe-area-inset-bottom)); }
+  }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+  .pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+
+  /* top bar */
+  .topbar { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .page-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--fill);
+    border-radius: 999px;
+    min-width: 0;
+  }
+  .tab-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--quiet);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 0 6px;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+    white-space: nowrap;
+  }
+  .tab-btn:active { transform: scale(.97); }
+  .tab-btn.active { background: var(--key); color: var(--on-key); }
+
+  /* cards */
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 18px 16px;
+    min-width: 0;
+  }
+  @media (min-width: 560px) {
+    .card { padding: 20px; }
+  }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .card-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+
+  /* hero with the one backdrop */
+  .hero {
+    background: linear-gradient(135deg, #121a2b 0%, #162642 100%);
+    color: #FFFFFF;
+    overflow: hidden;
+    padding: 20px 18px;
+  }
+  .hero .quiet { color: rgb(255 255 255 / .72); }
+  .hero .up { color: #FFA9A0; }
+  .hero .down { color: #9CC2FF; }
+  .hero .warn { color: #FFD38A !important; }
+  .hero-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .hero-top img { width: 36px; height: 36px; flex: none; display: block; }
+  .hero-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .hero-sub { font-size: 12px; line-height: 1.4; }
+  .hero-main { margin-top: 16px; }
+  .hero-k { font-size: 12.5px; color: rgb(255 255 255 / .72); }
+  .hero-big {
+    font-size: clamp(30px, 8.4vw, 38px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+    color: #FFFFFF;
+  }
+  .hero-big .unit { font-size: 60%; font-weight: 600; margin-left: 2px; letter-spacing: 0; }
+  .hero-cap { font-size: 12px; line-height: 1.45; color: rgb(255 255 255 / .72); margin-top: 4px; }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .fill-box {
+    background: rgb(255 255 255 / .12);
+    border-radius: 12px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .fill-box .k { font-size: 11.5px; line-height: 1.35; color: rgb(255 255 255 / .72); }
+  .fill-box .v { font-size: 16px; font-weight: 700; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+  .fill-box .sub { font-size: 11.5px; line-height: 1.35; color: rgb(255 255 255 / .72); margin-top: 1px; }
+
+  /* stat blocks */
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat { background: var(--fill); border-radius: 12px; padding: 12px; min-width: 0; }
+  .stat-k { font-size: 12px; line-height: 1.35; color: var(--quiet); }
+  .stat-v { font-size: 18px; font-weight: 700; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+
+  /* asset allocation */
+  .alloc-list { display: flex; flex-direction: column; gap: 6px; }
+  .alloc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+  .alloc-row .alloc-name { font-size: 14px; min-width: 0; }
+  .alloc-val { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+  .alloc-input { display: flex; align-items: center; gap: 6px; flex: none; }
+  .alloc-input input.num { width: 124px; height: 44px; text-align: right; padding: 0 10px; font-size: 14px; }
+  .alloc-input .unit { width: 34px; font-size: 12px; color: var(--quiet); }
+  .inline-warn { margin: 8px 2px 0; font-size: 12.5px; line-height: 1.45; font-weight: 600; color: var(--warn-text); }
+  .form-note { margin: 12px 2px 0; font-size: 12px; line-height: 1.5; color: var(--quiet); }
+
+  /* fields */
+  .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 10px; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  .field-head label { font-size: 12.5px; font-weight: 500; color: var(--quiet); line-height: 1.3; padding-left: 2px; }
+  .control { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+  input.num, input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 12px;
+    font-variant-numeric: tabular-nums;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input.num::-webkit-outer-spin-button, input.num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input.num:focus, input[type="date"]:focus { outline: none; box-shadow: inset 0 0 0 2px var(--key); }
+  input::placeholder { color: var(--faint); font-weight: 400; }
+  input[type="date"] { display: block; line-height: 46px; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+  input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+
+  .seg {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 2px;
+    height: 46px;
+    background: var(--fill);
+    border-radius: 12px;
+  }
+  .seg button {
+    width: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .seg button:active { transform: scale(.97); }
+  .seg button.active { background: var(--key); color: var(--on-key); }
+  .seg button:disabled { opacity: .4; cursor: default; }
+
+  /* buttons */
+  .btn {
+    appearance: none;
+    border: 0;
+    border-radius: 12px;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primary { background: var(--key); color: var(--on-key); }
+  .btn.subtle { background: var(--fill); color: var(--text); }
+  .btn.danger { background: var(--danger); color: var(--danger-on); }
+  .btn.ghost { background: transparent; color: var(--quiet); }
+  .btn.ghost-danger { background: transparent; color: var(--danger-text); }
+  .btn .glyph { width: 18px; height: 18px; }
+  .icon-btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .icon-btn:active { transform: scale(.97); }
+  .add-btn { width: 100%; min-height: 48px; font-size: 15px; }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--key);
+    outline-offset: 2px;
+  }
+  input.num:focus-visible, input[type="date"]:focus-visible { outline: none; }
+
+  svg.glyph {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* guide */
+  .guide-toggle {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .guide-toggle-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .guide-toggle .card-title { display: block; }
+  .guide-chev { color: var(--quiet); transition: transform 150ms ease-out; }
+  .guide-toggle[aria-expanded="false"] .guide-chev { transform: rotate(-90deg); }
+  .guide-body { margin-top: 12px; }
+  .guide-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .guide-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .guide-info { min-width: 0; }
+  .guide-l1 { font-size: 14px; font-weight: 700; line-height: 1.35; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .guide-l2 { font-size: 13px; line-height: 1.4; margin-top: 1px; }
+  .guide-l3 { font-size: 12px; line-height: 1.4; margin-top: 1px; }
+  .guide-add { flex: none; min-height: 44px; padding: 0 14px; font-size: 13.5px; background: var(--card); }
+
+  /* trade lists */
+  .trade-list { display: flex; flex-direction: column; gap: 8px; }
+  .trade-row {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    min-height: 44px;
+    transition: transform 120ms ease-out;
+    display: block;
+  }
+  .trade-row:active { transform: scale(.98); }
+  .trade-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .trade-date { font-size: 12.5px; font-weight: 600; color: var(--quiet); }
+  .badges { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 10.5px; font-weight: 700; line-height: 1.5; padding: 1px 6px; border-radius: 6px; background: var(--card); color: var(--quiet); white-space: nowrap; }
+  .badge-short { color: var(--short-text); background: var(--short-bg); }
+  .badge-stock { color: var(--stock-text); background: var(--stock-bg); }
+  .trade-top .chev { margin-left: auto; color: var(--faint); width: 16px; height: 16px; }
+  .trade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 10px; }
+  .trade-cell { display: block; min-width: 0; }
+  .trade-cell .k { display: block; font-size: 11.5px; line-height: 1.35; color: var(--quiet); }
+  .trade-cell .v { display: block; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+  .trade-cell .v .small { font-weight: 500; }
+  .trade-cell > .small { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 1px; }
+  .empty { padding: 18px 4px; text-align: center; color: var(--quiet); font-size: 13.5px; line-height: 1.55; }
+
+  /* bottom sheet */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(0 0 0 / .4);
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .sheet-backdrop.show { opacity: 1; }
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    max-height: 88vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--card);
+    color: var(--text);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 8px 28px rgb(0 0 0 / .14);
+    padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(100%);
+    transition: transform 180ms ease-out;
+  }
+  .sheet.show { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--fill); margin: 0 auto 10px; }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .sheet-head-main { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .sheet-head-main > div { min-width: 0; }
+  .back-btn { margin-top: -2px; }
+  .sheet-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+  .sheet-sub { margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--quiet); }
+  .badge-row { margin-top: 10px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .kv-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13.5px; line-height: 1.45; }
+  .kv .k { color: var(--quiet); flex: none; }
+  .kv .v { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  .section-label { margin: 16px 0 6px; font-size: 12.5px; font-weight: 700; color: var(--quiet); }
+  .hist-list { display: flex; flex-direction: column; gap: 8px; }
+  .hist-item { background: var(--fill); border-radius: 12px; padding: 10px 12px; }
+  .hist-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .hist-type { font-size: 13px; font-weight: 700; }
+  .hist-detail { font-size: 12.5px; line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
+  .sheet-form { margin-top: 12px; }
+  .sheet-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 10px; margin-top: 10px; }
+  .sheet-fields .span2 { grid-column: 1 / -1; }
+  .preview { margin-top: 14px; background: var(--fill); border-radius: 12px; padding: 12px; font-size: 13.5px; line-height: 1.5; }
+  .pv-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 24px; }
+  .pv-row + .pv-row { margin-top: 2px; }
+  .pv-k { color: var(--quiet); flex: none; }
+  .pv-v { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .warn-inline { color: var(--warn-text); font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    min-height: 44px;
+    padding: 0 14px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .chip:active { transform: scale(.97); }
+  .chip.active { background: var(--key); color: var(--on-key); }
+  .action-grid { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .action-grid .btn { width: 100%; min-height: 46px; }
+  .action-grid .btn.primary, .action-grid .action-wide { grid-column: 1 / -1; }
+  .lock-note { margin-top: 10px; display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--warn-text); font-weight: 500; }
+  .lock-note .glyph { width: 16px; height: 16px; margin-top: 1px; }
+  .delete-btn { margin-top: 8px; width: 100%; min-height: 44px; }
+  .confirm-bar {
+    margin-top: 12px;
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .confirm-text { font-size: 13px; font-weight: 600; line-height: 1.4; flex: 1 1 160px; min-width: 0; }
+  .confirm-actions { display: flex; gap: 6px; }
+  .confirm-actions .btn { min-height: 40px; padding: 0 14px; font-size: 13px; }
+  .sheet-actions { margin-top: 16px; display: flex; gap: 8px; }
+  .sheet-actions .btn { flex: 1; min-height: 48px; font-size: 15px; }
+
+  /* toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 60;
+    max-width: calc(100vw - 32px);
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--ground);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 12px);
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <symbol id="glyph-settings" viewBox="0 0 24 24">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="glyph-plus" viewBox="0 0 24 24">
+      <path d="M5 12h14"/><path d="M12 5v14"/>
+    </symbol>
+    <symbol id="glyph-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"/>
+    </symbol>
+    <symbol id="glyph-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6"/>
+    </symbol>
+    <symbol id="glyph-arrow-left" viewBox="0 0 24 24">
+      <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+    </symbol>
+    <symbol id="glyph-x" viewBox="0 0 24 24">
+      <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+    </symbol>
+    <symbol id="glyph-lock" viewBox="0 0 24 24">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </symbol>
+    <symbol id="glyph-trash" viewBox="0 0 24 24">
+      <path d="M3 6h18"/>
+      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+      <line x1="10" x2="10" y1="11" y2="17"/>
+      <line x1="14" x2="14" y1="11" y2="17"/>
+    </symbol>
+    <symbol id="glyph-rotate-ccw" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="wrap">
+  <header class="topbar">
+    <div class="title-row">
+      <h1 class="page-title">달러·엔화 투자 장부</h1>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="환율·시드 설정">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-settings"></use></svg>
+      </button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="통화 선택">
+      <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
+      <button type="button" class="tab-btn" id="curJpy" role="tab" aria-selected="false">엔화 (JPY 100엔)</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="투자 관리">
+      <button type="button" class="tab-btn active" id="tabStatus" role="tab" aria-selected="true">투자 현황</button>
+      <button type="button" class="tab-btn" id="tabActive" role="tab" aria-selected="false">투자 진행 중</button>
+      <button type="button" class="tab-btn" id="tabDone" role="tab" aria-selected="false">투자 완료</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ① 투자 현황 -->
+    <section class="pane" id="paneStatus" aria-label="투자 현황">
+      <section class="card hero" aria-label="진행 중 투자 요약">
+        <div class="hero-top">
+          <img src="./currency-exchange.png" alt="" width="36" height="36">
+          <div style="min-width:0;">
+            <div class="hero-title" id="heroTitle">달러 투자 현황</div>
+            <div class="hero-sub quiet" id="heroSub">USD · 현재 환율 1,333원 기준</div>
+          </div>
+        </div>
+        <div class="hero-main">
+          <div class="hero-k">현재 평가손익</div>
+          <div class="hero-big"><span id="heroBig">—</span><span class="unit" id="heroBigUnit"></span></div>
+          <div class="hero-cap" id="heroPnlSub">매수를 등록하면 현재 환율 기준 평가손익이 표시됩니다.</div>
+        </div>
+        <div class="hero-grid">
+          <div class="fill-box">
+            <div class="k">보유 외화</div>
+            <div class="v" id="heroFx">$0.00</div>
+          </div>
+          <div class="fill-box">
+            <div class="k">총 매입 원화</div>
+            <div class="v" id="heroCost">0원</div>
+          </div>
+          <div class="fill-box">
+            <div class="k">평균 매수 단가</div>
+            <div class="v" id="heroAvg">—</div>
+          </div>
+          <div class="fill-box">
+            <div class="k">잔여 시드</div>
+            <div class="v" id="heroRemain">10,000,000원</div>
+            <div class="sub" id="heroRemainSub">시드 10,000,000원 중</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="완료 현황">
+        <div class="card-head">
+          <h2 class="card-title">완료 현황</h2>
+          <span class="quiet small" id="doneSub">완료 0건</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-k">확정 손익</div>
+            <div class="stat-v" id="donePnl">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">확정 수익률</div>
+            <div class="stat-v" id="donePct">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="자산 배분 현황">
+        <div class="card-head">
+          <h2 class="card-title">자산 배분 현황</h2>
+          <span class="quiet small" id="allocTotalLabel">보유 $0.00</span>
+        </div>
+        <div class="alloc-list">
+          <div class="alloc-row">
+            <span class="alloc-name">주식 매수 <span class="quiet small">자동</span></span>
+            <span class="alloc-val" id="allocStock">$0.00</span>
+          </div>
+          <div class="alloc-row">
+            <label class="alloc-name" for="allocCash">현금</label>
+            <div class="alloc-input">
+              <input class="num" id="allocCash" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="0">
+              <span class="unit" id="allocCashUnit">USD</span>
+            </div>
+          </div>
+          <div class="alloc-row">
+            <label class="alloc-name" for="allocWire">전신환</label>
+            <div class="alloc-input">
+              <input class="num" id="allocWire" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="0">
+              <span class="unit" id="allocWireUnit">USD</span>
+            </div>
+          </div>
+          <div class="alloc-row">
+            <span class="alloc-name">미분류</span>
+            <span class="alloc-val" id="allocRest">$0.00</span>
+          </div>
+        </div>
+        <p class="inline-warn" id="allocWarn" hidden></p>
+        <p class="form-note">현금과 전신환은 직접 입력하면 미분류가 자동으로 계산됩니다. 주식 매수분은 투자 진행 중 거래에서 자동 집계됩니다.</p>
+      </section>
+    </section>
+
+    <!-- ② 투자 진행 중 -->
+    <section class="pane" id="paneActive" aria-label="투자 진행 중" hidden>
+      <button type="button" class="btn primary add-btn" id="addBuyBtn">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>매수 등록
+      </button>
+
+      <section class="card" aria-label="진행 중 거래">
+        <div class="card-head">
+          <h2 class="card-title">진행 중 거래</h2>
+          <span class="quiet small" id="activeSub">진행 중 0건</span>
+        </div>
+        <div class="trade-list" id="activeList"></div>
+      </section>
+
+      <section class="card" aria-label="분할 매수 가이드">
+        <button type="button" class="guide-toggle" id="guideToggle" aria-expanded="true">
+          <span class="guide-toggle-text">
+            <span class="card-title">분할 매수 가이드</span>
+            <span class="quiet small" id="guideSummary"></span>
+          </span>
+          <svg class="glyph guide-chev" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+        </button>
+        <div class="guide-body" id="guideBody">
+          <div class="form-grid">
+            <div class="field">
+              <div class="field-head"><label for="gSeed">시드금액 (원)</label></div>
+              <div class="control"><input class="num" id="gSeed" type="text" inputmode="numeric" autocomplete="off" placeholder="10,000,000"></div>
+            </div>
+            <div class="field">
+              <div class="field-head"><label for="gSplits">분할 횟수 (1~50)</label></div>
+              <div class="control"><input class="num" id="gSplits" type="text" inputmode="numeric" autocomplete="off" placeholder="10"></div>
+            </div>
+            <div class="field">
+              <div class="field-head"><label for="gBase" id="lblGBase">1회차 기준 환율 (원 / 1달러)</label></div>
+              <div class="control"><input class="num" id="gBase" type="text" inputmode="decimal" autocomplete="off" placeholder="1,333"></div>
+            </div>
+            <div class="field">
+              <div class="field-head"><label for="gDiff">회차별 차이</label></div>
+              <div class="control">
+                <input class="num" id="gDiff" type="text" inputmode="text" autocomplete="off" placeholder="-5">
+                <div class="seg" role="group" aria-label="회차별 차이 단위">
+                  <button type="button" id="gDiffWon" class="active" aria-pressed="true">원</button>
+                  <button type="button" id="gDiffPct" aria-pressed="false">%</button>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head"><label for="gProfit">목표 수익폭</label></div>
+              <div class="control">
+                <input class="num" id="gProfit" type="text" inputmode="decimal" autocomplete="off" placeholder="10">
+                <div class="seg" role="group" aria-label="목표 수익폭 단위">
+                  <button type="button" id="gProfitWon" class="active" aria-pressed="true">원</button>
+                  <button type="button" id="gProfitPct" aria-pressed="false">%</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="form-note">회차별 차이가 음수면 회차마다 매수 환율이 그만큼 낮아집니다(예: -5원 → 1,333 · 1,328 · 1,323…). 원/% 전환 시 1회차 기준 환율로 환산합니다. 각 회차의 <b>등록</b>을 누르면 바로 투자 진행 중 거래로 추가됩니다.</p>
+          <div class="guide-list" id="guideList"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ③ 투자 완료 -->
+    <section class="pane" id="paneDone" aria-label="투자 완료" hidden>
+      <section class="card" aria-label="완료 거래 목록">
+        <div class="card-head">
+          <h2 class="card-title">투자 완료</h2>
+          <span class="quiet small" id="doneListSub">완료 0건</span>
+        </div>
+        <div class="trade-list" id="doneList"></div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-handle"></div>
+  <div id="sheetContent"></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var BASE_FEE_PCT = 1.5;
+
+  var CUR = {
+    usd: {
+      code: 'usd', name: '달러', short: 'USD', sym: '$', unit: 1, decimals: 2, basis: '1달러',
+      defaults: { rate: 1333, seed: 10000000, spread: 0, waiver: 100, splits: 10, base: 1333, diff: -5, diffUnit: 'won', profit: 10, profitUnit: 'won' }
+    },
+    jpy: {
+      code: 'jpy', name: '엔화', short: 'JPY', sym: '¥', unit: 100, decimals: 0, basis: '100엔',
+      defaults: { rate: 821, seed: 10000000, spread: 0, waiver: 100, splits: 10, base: 821, diff: -4, diffUnit: 'won', profit: 8, profitUnit: 'won' }
+    }
+  };
+
+  var CFG_KEY = function (code) { return 'fx7_' + code + '_cfg'; };
+  var ACTIVE_PREFIX = function (code) { return 'fx7_' + code + '_active_'; };
+  var DONE_PREFIX = function (code) { return 'fx7_' + code + '_done_'; };
+  var ALLOC_KEY = function (code, kind) { return 'fx7_' + code + '_alloc_' + kind; };
+  var CUR_SESSION_KEY = 'fx7_cur';
+  var TAB_SESSION_KEY = 'fx7_tab';
+  var GUIDE_SESSION_KEY = 'fx7_guide_open';
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, String(v)); } catch (e) {} }
+
+  function listKeys(prefix) {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  var NF = new Intl.NumberFormat('ko-KR');
+  function rnd(v, d) {
+    var p = Math.pow(10, d);
+    var r = Math.round((v + (v >= 0 ? 1 : -1) * Number.EPSILON) * p) / p;
+    return r === 0 ? 0 : r;
+  }
+  function clampNum(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function toNum(str) {
+    if (str == null) return NaN;
+    var s = String(str).replace(/,/g, '').trim();
+    if (s === '' || s === '-' || s === '.' || s === '-.') return NaN;
+    if (!/^-?\d+(\.\d*)?$/.test(s)) return NaN;
+    var v = Number(s);
+    return Number.isFinite(v) ? v : NaN;
+  }
+  function fmtInt(v) { return NF.format(Math.round(v)); }
+  function fmtNum(v, maxDec) {
+    if (!Number.isFinite(v)) return '—';
+    if (Object.is(v, -0)) v = 0;
+    return v.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: maxDec });
+  }
+  function fmtFixed(v, dec) {
+    if (!Number.isFinite(v)) return '—';
+    if (Object.is(v, -0)) v = 0;
+    return v.toLocaleString('ko-KR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+  function fmtRate(v) { return Number.isFinite(v) ? fmtFixed(v, 2) + '원' : '—'; }
+  function fmtFx(v, cur) {
+    if (!Number.isFinite(v)) return '—';
+    var neg = v < 0 ? '−' : '';
+    return neg + cur.sym + Math.abs(v).toLocaleString('ko-KR', { minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals });
+  }
+  function fmtWon(v) { return Number.isFinite(v) ? fmtInt(v) + '원' : '—'; }
+  function signedNum(v, dec) {
+    var a = Math.abs(v);
+    var s = v > 0 ? '+' : v < 0 ? '−' : '';
+    return s + fmtNum(a, dec);
+  }
+  function signedFixed(v, dec) {
+    var a = Math.abs(v);
+    var s = v > 0 ? '+' : v < 0 ? '−' : '';
+    return s + fmtFixed(a, dec);
+  }
+  function signedInt(v) {
+    var a = Math.abs(Math.round(v));
+    var s = v > 0 ? '+' : v < 0 ? '−' : '';
+    return s + NF.format(a);
+  }
+  function fmtSignedWon(v) { return signedInt(v) + '원'; }
+  function fmtPct(v) { return signedFixed(v, 2) + '%'; }
+  function fmtSignedRate(v) { return signedFixed(v, 2) + '원'; }
+  function pnlClass(v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; }
+  function todayStr() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function dateDot(s) {
+    if (!s) return '—';
+    return String(s).replace(/-/g, '.');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function newId(prefix) {
+    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* ---------- config ---------- */
+  function sanitizeCfg(p, d) {
+    var out = Object.assign({}, d);
+    if (!p || typeof p !== 'object') return out;
+    var r = Number(p.rate);
+    if (!Number.isFinite(r) && Number.isFinite(Number(p.current))) r = Number(p.current);
+    if (Number.isFinite(r) && r > 0) out.rate = r;
+    if (p.seed !== undefined && Number.isFinite(Number(p.seed)) && Number(p.seed) >= 0) out.seed = Math.round(Number(p.seed));
+    if (p.spread !== undefined && Number.isFinite(Number(p.spread))) out.spread = clampNum(Number(p.spread), 0, 100);
+    if (p.waiver !== undefined && Number.isFinite(Number(p.waiver))) out.waiver = clampNum(Number(p.waiver), 0, 100);
+    if (p.splits !== undefined && Number.isFinite(Number(p.splits))) out.splits = clampNum(Math.round(Number(p.splits)), 1, 50);
+    if (p.base !== undefined && Number.isFinite(Number(p.base)) && Number(p.base) > 0) out.base = Number(p.base);
+    if (p.diff !== undefined && Number.isFinite(Number(p.diff))) out.diff = Number(p.diff);
+    if (p.diffUnit === 'pct' || p.diffUnit === 'won') out.diffUnit = p.diffUnit;
+    if (p.profit !== undefined && Number.isFinite(Number(p.profit))) out.profit = Number(p.profit);
+    if (p.profitUnit === 'pct' || p.profitUnit === 'won') out.profitUnit = p.profitUnit;
+    return out;
+  }
+  function loadCfg(code) {
+    var d = CUR[code].defaults;
+    var raw = lsGet(CFG_KEY(code));
+    if (raw) {
+      try { return sanitizeCfg(JSON.parse(raw), d); } catch (e) {}
+    }
+    // 이전 버전(fx_ledger_*) 설정이 있으면 읽기 전용으로 가져옵니다(저장은 사용자가 바꿀 때만).
+    var legacy = lsGet('fx_ledger_' + code + '_cfg');
+    if (legacy) {
+      try { return sanitizeCfg(JSON.parse(legacy), d); } catch (e) {}
+    }
+    return Object.assign({}, d);
+  }
+  function saveCfg(code, cfg) { lsSet(CFG_KEY(code), JSON.stringify(cfg)); }
+
+  /* ---------- trades ---------- */
+  function sanitizeTrade(p, keyId) {
+    if (!p || typeof p !== 'object') return null;
+    var rate = Number(p.rate), fx = Number(p.fx);
+    if (!(rate > 0) || !(fx > 0)) return null;
+    var hist = Array.isArray(p.history) ? p.history.filter(function (h) { return h && typeof h.type === 'string'; }) : [];
+    var stockFx = Number.isFinite(Number(p.stockFx)) ? Math.max(0, Number(p.stockFx)) : 0;
+    if (stockFx > fx) stockFx = fx;
+    return {
+      id: keyId,
+      date: typeof p.date === 'string' ? p.date : '',
+      rate: rate,
+      fx: fx,
+      memo: typeof p.memo === 'string' ? p.memo : '',
+      stockFx: stockFx,
+      shortTotal: Number.isFinite(Number(p.shortTotal)) ? Number(p.shortTotal) : 0,
+      createdAt: typeof p.createdAt === 'string' ? p.createdAt : '',
+      history: hist
+    };
+  }
+  function sanitizeDone(p, keyId) {
+    if (!p || typeof p !== 'object') return null;
+    var fx = Number(p.fx), cost = Number(p.cost), sellRate = Number(p.sellRate), buyRate = Number(p.buyRate);
+    if (!(fx > 0) || !(sellRate > 0) || !(buyRate > 0)) return null;
+    return {
+      id: keyId,
+      parentId: typeof p.parentId === 'string' ? p.parentId : '',
+      partial: !!p.partial,
+      date: typeof p.date === 'string' ? p.date : '',
+      buyRate: buyRate,
+      fx: fx,
+      cost: cost,
+      sellRate: sellRate,
+      sellDate: typeof p.sellDate === 'string' ? p.sellDate : '',
+      proceeds: Number(p.proceeds) || 0,
+      pnl: Number(p.pnl) || 0,
+      pnlPct: Number(p.pnlPct) || 0,
+      memo: typeof p.memo === 'string' ? p.memo : '',
+      histId: typeof p.histId === 'string' ? p.histId : '',
+      history: Array.isArray(p.history) ? p.history.filter(function (h) { return h && typeof h.type === 'string'; }) : [],
+      createdAt: typeof p.createdAt === 'string' ? p.createdAt : ''
+    };
+  }
+  function loadActives(code) {
+    var out = {};
+    var prefix = ACTIVE_PREFIX(code);
+    listKeys(prefix).forEach(function (k) {
+      try {
+        var t = sanitizeTrade(JSON.parse(lsGet(k)), k.slice(prefix.length));
+        if (t) out[t.id] = t;
+      } catch (e) {}
+    });
+    return out;
+  }
+  function loadDones(code) {
+    var out = {};
+    var prefix = DONE_PREFIX(code);
+    listKeys(prefix).forEach(function (k) {
+      try {
+        var d = sanitizeDone(JSON.parse(lsGet(k)), k.slice(prefix.length));
+        if (d) out[d.id] = d;
+      } catch (e) {}
+    });
+    return out;
+  }
+  function loadAlloc(code) {
+    var cash = toNum(lsGet(ALLOC_KEY(code, 'cash')));
+    var wire = toNum(lsGet(ALLOC_KEY(code, 'wire')));
+    return {
+      cash: Number.isFinite(cash) && cash >= 0 ? cash : 0,
+      wire: Number.isFinite(wire) && wire >= 0 ? wire : 0
+    };
+  }
+  function saveAlloc(code, kind, value) {
+    if (!Number.isFinite(value) || value <= 0) lsRemove(ALLOC_KEY(code, kind));
+    else lsSet(ALLOC_KEY(code, kind), String(value));
+  }
+  function saveActive(code, t) { lsSet(ACTIVE_PREFIX(code) + t.id, JSON.stringify(t)); }
+  function saveDone(code, d) { lsSet(DONE_PREFIX(code) + d.id, JSON.stringify(d)); }
+
+  /* ---------- math ---------- */
+  function evalSellRate(rate, cfg) {
+    var spread = clampNum(Number(cfg.spread) || 0, 0, 100);
+    var waiver = clampNum(Number(cfg.waiver) || 0, 0, 100);
+    var feePct = BASE_FEE_PCT * (1 - waiver / 100);
+    return rate * (1 - spread / 100) * (1 - feePct / 100);
+  }
+  function tradeCost(t, cur) { return t.fx / cur.unit * t.rate; }
+  function tradeMetrics(t, cur, cfg) {
+    var evalRate = evalSellRate(cfg.rate, cfg);
+    var cost = t.fx / cur.unit * t.rate;
+    var value = t.fx / cur.unit * evalRate;
+    var pnl = value - cost;
+    return { cost: cost, evalRate: evalRate, value: value, pnl: pnl, pnlPct: cost > 0 ? pnl / cost * 100 : 0 };
+  }
+  function planRounds(cfg, cur) {
+    var n = clampNum(Math.round(Number(cfg.splits)) || 1, 1, 50);
+    var prev = 0, cumWon = 0, cumFx = 0, out = [];
+    for (var i = 1; i <= n; i++) {
+      var bound = Math.round(cfg.seed * i / n);
+      var alloc = bound - prev;
+      prev = bound;
+      var rate = cfg.diffUnit === 'pct' ? cfg.base * (1 + (cfg.diff / 100) * (i - 1)) : cfg.base + cfg.diff * (i - 1);
+      rate = Math.max(rate, 0.01);
+      var fx = rate > 0 ? alloc / rate * cur.unit : 0;
+      cumWon += alloc;
+      cumFx += fx;
+      var avg = cumFx > 0 ? cumWon / cumFx * cur.unit : 0;
+      var target = avg > 0 ? (cfg.profitUnit === 'pct' ? avg * (1 + cfg.profit / 100) : avg + cfg.profit) : 0;
+      target = Math.max(target, 0.01);
+      out.push({ i: i, alloc: alloc, rate: rate, fx: fx, avg: avg, target: target });
+    }
+    return out;
+  }
+  function isLocked(t) { return (t.stockFx || 0) > 1e-9; }
+  function lockedError() { return { ok: false, error: '주식 매수 금액이 있어 잠겨 있어요. 주식 매도로 현금화한 뒤 이용할 수 있어요.' }; }
+
+  /* ---------- core operations ---------- */
+  function addBuy(input) {
+    var code = input.cur || state.cur;
+    var cur = CUR[code];
+    var rate = toNum(input.rate);
+    var amount = toNum(input.amount);
+    if (!(rate > 0)) return { ok: false, error: '매수 환율을 확인해 주세요.' };
+    if (!(amount > 0)) return { ok: false, error: '매수 금액을 확인해 주세요.' };
+    rate = rnd(rate, 2);
+    var fx, won;
+    if (input.amountUnit === 'won') {
+      won = Math.round(amount);
+      fx = rnd(won / rate * cur.unit, cur.decimals);
+    } else {
+      fx = rnd(amount, cur.decimals);
+      won = Math.round(fx / cur.unit * rate);
+    }
+    if (!(fx > 0)) return { ok: false, error: '매수 금액이 너무 작아요.' };
+    var date = typeof input.date === 'string' && input.date ? input.date : todayStr();
+    var memo = String(input.memo == null ? '' : input.memo).trim();
+    var id = newId('t');
+    var t = {
+      id: id, date: date, rate: rate, fx: fx, memo: memo,
+      stockFx: 0, shortTotal: 0, createdAt: new Date().toISOString(),
+      history: [{ id: newId('h'), type: 'buy', date: date, rate: rate, fx: fx, won: won, memo: memo }]
+    };
+    saveActive(code, t);
+    return { ok: true, id: id, trade: t };
+  }
+
+  function sellTrade(code, id, sellRate, sellDate) {
+    var cur = CUR[code];
+    var actives = loadActives(code);
+    var t = actives[id];
+    if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    if (isLocked(t)) return lockedError();
+    var r = toNum(sellRate);
+    if (!(r > 0)) return { ok: false, error: '매도 환율을 확인해 주세요.' };
+    r = rnd(r, 2);
+    var date = typeof sellDate === 'string' && sellDate ? sellDate : todayStr();
+    var cost = tradeCost(t, cur);
+    var proceeds = t.fx / cur.unit * r;
+    var pnl = proceeds - cost;
+    var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
+    var ev = { id: newId('h'), type: 'sell', date: date, fx: t.fx, rate: r, cost: cost, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct };
+    var hist = t.history.concat([ev]);
+    var done = {
+      id: newId('d'), parentId: t.id, partial: false,
+      date: t.date, buyRate: t.rate, fx: t.fx, cost: cost,
+      sellRate: r, sellDate: date, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct,
+      memo: t.memo, histId: ev.id, history: hist, createdAt: new Date().toISOString()
+    };
+    saveDone(code, done);
+    lsRemove(ACTIVE_PREFIX(code) + t.id);
+    return { ok: true, done: done, full: true };
+  }
+
+  function partialSell(code, id, fxAmount, sellRate, sellDate) {
+    var cur = CUR[code];
+    var actives = loadActives(code);
+    var t = actives[id];
+    if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    if (isLocked(t)) return lockedError();
+    var amt = toNum(fxAmount);
+    if (!(amt > 0)) return { ok: false, error: '매도 외화 수량을 확인해 주세요.' };
+    amt = rnd(amt, cur.decimals);
+    if (!(amt > 0)) return { ok: false, error: '매도 외화 수량이 너무 작아요.' };
+    if (amt > t.fx + 1e-6) return { ok: false, error: '보유 외화보다 많이 매도할 수 없어요.' };
+    if (amt >= t.fx - 1e-6) return sellTrade(code, id, sellRate, sellDate);
+    var r = toNum(sellRate);
+    if (!(r > 0)) return { ok: false, error: '매도 환율을 확인해 주세요.' };
+    r = rnd(r, 2);
+    var date = typeof sellDate === 'string' && sellDate ? sellDate : todayStr();
+    var cost = amt / cur.unit * t.rate;
+    var proceeds = amt / cur.unit * r;
+    var pnl = proceeds - cost;
+    var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
+    var ev = { id: newId('h'), type: 'partial_sell', date: date, fx: amt, rate: r, cost: cost, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct };
+    var histSnapshot = t.history.concat([ev]);
+    var done = {
+      id: newId('d'), parentId: t.id, partial: true,
+      date: t.date, buyRate: t.rate, fx: amt, cost: cost,
+      sellRate: r, sellDate: date, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct,
+      memo: t.memo, histId: ev.id, history: histSnapshot, createdAt: new Date().toISOString()
+    };
+    saveDone(code, done);
+    t.fx = rnd(t.fx - amt, cur.decimals);
+    t.history.push(ev);
+    saveActive(code, t);
+    return { ok: true, done: done, remaining: t, full: false };
+  }
+
+  function shortTrade(code, id, shortRate, rebuyRate, dateStr) {
+    var actives = loadActives(code);
+    var t = actives[id];
+    if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    if (isLocked(t)) return lockedError();
+    var sr = toNum(shortRate), rr = toNum(rebuyRate);
+    if (!(sr > 0) || !(rr > 0)) return { ok: false, error: '공매도 환율과 재매수 환율을 확인해 주세요.' };
+    sr = rnd(sr, 2); rr = rnd(rr, 2);
+    var unitProfit = rnd(sr - rr, 2);
+    var before = t.rate;
+    var after = Math.max(0.01, rnd(before - unitProfit, 2));
+    var orig = rnd(before + (t.shortTotal || 0), 2);
+    t.rate = after;
+    t.shortTotal = rnd(orig - after, 2);
+    var date = typeof dateStr === 'string' && dateStr ? dateStr : todayStr();
+    var ev = { id: newId('h'), type: 'short', date: date, shortRate: sr, rebuyRate: rr, unitProfit: unitProfit, beforeRate: before, afterRate: after };
+    t.history.push(ev);
+    saveActive(code, t);
+    return { ok: true, trade: t, event: ev };
+  }
+
+  function stockTrade(code, id, mode, amount, dateStr) {
+    var cur = CUR[code];
+    var actives = loadActives(code);
+    var t = actives[id];
+    if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    var amt = toNum(amount);
+    if (!(amt > 0)) return { ok: false, error: (mode === 'sell' ? '주식 매도 금액' : '주식 매수 금액') + '을 확인해 주세요.' };
+    amt = rnd(amt, cur.decimals);
+    if (!(amt > 0)) return { ok: false, error: '금액이 너무 작아요.' };
+    var stockFx = t.stockFx || 0;
+    var avail = mode === 'sell' ? stockFx : Math.max(0, rnd(t.fx - stockFx, cur.decimals));
+    if (mode !== 'sell' && mode !== 'buy') return { ok: false, error: '잘못된 요청이에요.' };
+    if (amt > avail + 1e-6) {
+      return { ok: false, error: mode === 'buy' ? '주식으로 매수할 수 있는 금액보다 많아요.' : '주식으로 보유한 금액보다 많아요.' };
+    }
+    if (mode === 'buy') {
+      t.stockFx = rnd(stockFx + amt, cur.decimals);
+      if (t.stockFx > t.fx) t.stockFx = t.fx;
+    } else {
+      t.stockFx = rnd(stockFx - amt, cur.decimals);
+      if (t.stockFx < 1e-6) t.stockFx = 0;
+    }
+    var date = typeof dateStr === 'string' && dateStr ? dateStr : todayStr();
+    var ev = { id: newId('h'), type: mode === 'buy' ? 'stock_buy' : 'stock_sell', date: date, fx: amt };
+    t.history.push(ev);
+    saveActive(code, t);
+    return { ok: true, trade: t, event: ev };
+  }
+
+  function deleteTrade(code, id) {
+    if (!loadActives(code)[id]) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    lsRemove(ACTIVE_PREFIX(code) + id);
+    return { ok: true };
+  }
+
+  function recoverDone(code, doneId) {
+    var cur = CUR[code];
+    var dones = loadDones(code);
+    var d = dones[doneId];
+    if (!d) return { ok: false, error: '완료 기록을 찾을 수 없어요.' };
+    var actives = loadActives(code);
+    var parent = d.parentId ? actives[d.parentId] : null;
+    lsRemove(DONE_PREFIX(code) + doneId);
+    if (d.partial && parent) {
+      parent.fx = rnd(parent.fx + d.fx, cur.decimals);
+      parent.history = parent.history.filter(function (h) { return h.id !== d.histId; });
+      saveActive(code, parent);
+      return { ok: true, mode: 'merged', id: parent.id };
+    }
+    var id = d.parentId && !actives[d.parentId] ? d.parentId : newId('t');
+    var hist = d.history.filter(function (h) { return h.id !== d.histId; });
+    var shortTotal = 0;
+    hist.forEach(function (h) {
+      if (h.type === 'short') shortTotal = rnd(shortTotal + (Number(h.unitProfit) || 0), 2);
+    });
+    var t = {
+      id: id, date: d.date || todayStr(), rate: d.buyRate, fx: d.fx, memo: d.memo || '',
+      stockFx: 0, shortTotal: shortTotal, createdAt: new Date().toISOString(),
+      history: hist
+    };
+    saveActive(code, t);
+    return { ok: true, mode: 'restored', id: id };
+  }
+
+  function snap(code) {
+    var c = code || state.cur;
+    return { cur: c, cfg: loadCfg(c), actives: loadActives(c), dones: loadDones(c), alloc: loadAlloc(c) };
+  }
+  function calcStats(s) {
+    var cur = CUR[s.cur], cfg = s.cfg;
+    var totalFx = 0, totalCost = 0, stockFx = 0;
+    Object.keys(s.actives).forEach(function (id) {
+      var t = s.actives[id];
+      totalFx += t.fx;
+      totalCost += tradeCost(t, cur);
+      stockFx += (t.stockFx || 0);
+    });
+    var avgRate = totalFx > 0 ? totalCost / (totalFx / cur.unit) : 0;
+    var evalRate = evalSellRate(cfg.rate, cfg);
+    var evalValue = totalFx / cur.unit * evalRate;
+    var pnl = totalFx > 0 ? evalValue - totalCost : 0;
+    var pnlPct = totalCost > 0 ? pnl / totalCost * 100 : 0;
+    var doneCost = 0, donePnl = 0, doneCount = 0;
+    Object.keys(s.dones).forEach(function (id) {
+      var d = s.dones[id];
+      doneCost += Number(d.cost) || 0;
+      donePnl += Number(d.pnl) || 0;
+      doneCount += 1;
+    });
+    var donePct = doneCost > 0 ? donePnl / doneCost * 100 : 0;
+    var unclassified = totalFx - stockFx - s.alloc.cash - s.alloc.wire;
+    return {
+      cur: s.cur, totalFx: totalFx, totalCost: totalCost, stockFx: stockFx, avgRate: avgRate,
+      evalRate: evalRate, evalValue: evalValue, pnl: pnl, pnlPct: pnlPct,
+      remaining: cfg.seed - totalCost,
+      doneCost: doneCost, donePnl: donePnl, donePct: donePct, doneCount: doneCount,
+      cash: s.alloc.cash, wire: s.alloc.wire, unclassified: unclassified
+    };
+  }
+
+  /* ---------- state & elements ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+
+  var savedCur = ssGet(CUR_SESSION_KEY);
+  var savedTab = ssGet(TAB_SESSION_KEY);
+  var savedGuide = ssGet(GUIDE_SESSION_KEY);
+  var state = {
+    cur: (savedCur === 'usd' || savedCur === 'jpy') ? savedCur : 'usd',
+    tab: (savedTab === 'status' || savedTab === 'active' || savedTab === 'done') ? savedTab : 'status',
+    guideOpen: savedGuide !== '0',
+    sheet: null,
+    confirm: null
+  };
+
+  var els = {
+    curUsd: $('curUsd'), curJpy: $('curJpy'),
+    tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
+    settingsBtn: $('settingsBtn'),
+    paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
+    heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
+    heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
+    heroRemain: $('heroRemain'), heroRemainSub: $('heroRemainSub'),
+    doneSub: $('doneSub'), donePnl: $('donePnl'), donePct: $('donePct'),
+    allocTotalLabel: $('allocTotalLabel'), allocStock: $('allocStock'),
+    allocCash: $('allocCash'), allocWire: $('allocWire'),
+    allocCashUnit: $('allocCashUnit'), allocWireUnit: $('allocWireUnit'),
+    allocRest: $('allocRest'), allocWarn: $('allocWarn'),
+    addBuyBtn: $('addBuyBtn'),
+    guideToggle: $('guideToggle'), guideSummary: $('guideSummary'), guideBody: $('guideBody'),
+    gSeed: $('gSeed'), gSplits: $('gSplits'), gBase: $('gBase'), gDiff: $('gDiff'), gProfit: $('gProfit'),
+    gDiffWon: $('gDiffWon'), gDiffPct: $('gDiffPct'), gProfitWon: $('gProfitWon'), gProfitPct: $('gProfitPct'),
+    lblGBase: $('lblGBase'),
+    guideList: $('guideList'), activeSub: $('activeSub'), activeList: $('activeList'),
+    doneListSub: $('doneListSub'), doneList: $('doneList'),
+    sheetBackdrop: $('sheetBackdrop'), sheet: $('sheet'), sheetContent: $('sheetContent'),
+    toast: $('toast')
+  };
+
+  /* ---------- formatting helpers for UI ---------- */
+  function adjDelta(shortTotal) {
+    if (shortTotal > 0) return '−' + fmtFixed(shortTotal, 2) + '원';
+    if (shortTotal < 0) return '+' + fmtFixed(-shortTotal, 2) + '원';
+    return '0원';
+  }
+  function kv(k, v) {
+    return '<div class="kv"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
+  }
+  function pvRow(k, v) {
+    return '<div class="pv-row"><span class="pv-k">' + k + '</span><span class="pv-v">' + v + '</span></div>';
+  }
+  function warnHtml(msg) { return '<span class="warn-inline">' + esc(msg) + '</span>'; }
+  function hintHtml(msg) { return '<span class="quiet small">' + esc(msg) + '</span>'; }
+  function setSegBtn(btn, on) {
+    if (!btn) return;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function tradeBadgesHtml(t) {
+    var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
+    var hasStock = (t.stockFx || 0) > 1e-9;
+    var out = '';
+    if (hasStock) out += '<span class="badge badge-stock">주식매수</span>';
+    if (hasShort) out += '<span class="badge badge-short">공매도</span>';
+    return out ? '<span class="badges">' + out + '</span>' : '';
+  }
+  function guideSummaryText(cfg) {
+    var n = clampNum(Math.round(Number(cfg.splits)) || 1, 1, 50);
+    var diffStr = signedNum(cfg.diff, cfg.diffUnit === 'pct' ? 3 : 2) + (cfg.diffUnit === 'pct' ? '%' : '원');
+    var profitStr = signedNum(cfg.profit, cfg.profitUnit === 'pct' ? 3 : 2) + (cfg.profitUnit === 'pct' ? '%' : '원');
+    return n + '회 · 기준 ' + fmtRate(cfg.base) + ' · 간격 ' + diffStr + ' · 목표 ' + profitStr;
+  }
+  function guideRowHtml(r, cur) {
+    return '<div class="guide-row">' +
+      '<div class="guide-info">' +
+        '<div class="guide-l1">' + r.i + '회차 <span class="quiet small">' + fmtRate(r.rate) + '</span></div>' +
+        '<div class="guide-l2">' + fmtWon(r.alloc) + ' · ' + fmtFx(r.fx, cur) + '</div>' +
+        '<div class="guide-l3 quiet">누적 평단 ' + fmtRate(r.avg) + ' · 목표 매도 ' + fmtRate(r.target) + '</div>' +
+      '</div>' +
+      '<button type="button" class="btn subtle guide-add" data-plan-add="' + r.i + '">등록</button>' +
+    '</div>';
+  }
+  function activeRowHtml(t, cur, cfg) {
+    var m = tradeMetrics(t, cur, cfg);
+    var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
+    var rateLine = fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : '');
+    var fxSub = (t.stockFx || 0) > 1e-9 ? '<span class="small quiet">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : '';
+    return '<button type="button" class="trade-row" data-open-active="' + esc(t.id) + '">' +
+      '<span class="trade-top">' +
+        '<span class="trade-date">' + dateDot(t.date) + '</span>' +
+        tradeBadgesHtml(t) +
+        '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
+      '</span>' +
+      '<span class="trade-grid">' +
+        '<span class="trade-cell"><span class="k">매수 환율</span><span class="v">' + rateLine + '</span></span>' +
+        '<span class="trade-cell"><span class="k">보유 외화</span><span class="v">' + fmtFx(t.fx, cur) + '</span>' + fxSub + '</span>' +
+        '<span class="trade-cell"><span class="k">매입 원화</span><span class="v">' + fmtWon(m.cost) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">평가 손익</span><span class="v ' + pnlClass(m.pnl) + '">' + fmtSignedWon(m.pnl) + ' <span class="small">(' + fmtPct(m.pnlPct) + ')</span></span></span>' +
+      '</span>' +
+    '</button>';
+  }
+  function doneRowHtml(d, cur) {
+    var badges = d.partial ? '<span class="badges"><span class="badge">분할 매도</span></span>' : '';
+    return '<button type="button" class="trade-row" data-open-done="' + esc(d.id) + '">' +
+      '<span class="trade-top">' +
+        '<span class="trade-date">완료일 ' + dateDot(d.sellDate) + '</span>' + badges +
+        '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
+      '</span>' +
+      '<span class="trade-grid">' +
+        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + fmtRate(d.buyRate) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">매도가</span><span class="v">' + fmtRate(d.sellRate) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtFx(d.fx, cur) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">확정 손익</span><span class="v ' + pnlClass(d.pnl) + '">' + fmtSignedWon(d.pnl) + ' <span class="small">(' + fmtPct(d.pnlPct) + ')</span></span></span>' +
+      '</span>' +
+    '</button>';
+  }
+  function historyHtml(history, cur) {
+    if (!history || !history.length) return '<div class="empty">거래 이력이 없어요.</div>';
+    var names = { buy: '매수', short: '공매도', partial_sell: '분할 매도', sell: '매도', stock_buy: '주식 매수', stock_sell: '주식 매도' };
+    return '<div class="hist-list">' + history.map(function (h) {
+      var detail = '';
+      if (h.type === 'buy') {
+        detail = fmtRate(h.rate) + ' × ' + fmtFx(h.fx, cur) + ' = ' + fmtWon(Number.isFinite(Number(h.won)) ? Number(h.won) : h.fx / cur.unit * h.rate) +
+          (h.memo ? '<br><span class="quiet">메모: ' + esc(h.memo) + '</span>' : '');
+      } else if (h.type === 'short') {
+        detail = '공매도 ' + fmtRate(h.shortRate) + ' → 재매수 ' + fmtRate(h.rebuyRate) +
+          '<br>환차익 <span class="' + pnlClass(h.unitProfit) + '">' + fmtSignedRate(h.unitProfit) + '</span> · 평단 ' + fmtRate(h.beforeRate) + ' → ' + fmtRate(h.afterRate);
+      } else if (h.type === 'partial_sell' || h.type === 'sell') {
+        detail = fmtFx(h.fx, cur) + ' × ' + fmtRate(h.rate) + ' = ' + fmtWon(h.proceeds) +
+          '<br>손익 <span class="' + pnlClass(h.pnl) + '">' + fmtSignedWon(h.pnl) + ' (' + fmtPct(h.pnlPct) + ')</span>';
+      } else if (h.type === 'stock_buy') {
+        detail = '주식 매수로 잠금 · ' + fmtFx(h.fx, cur);
+      } else if (h.type === 'stock_sell') {
+        detail = '주식 매도로 현금화 · ' + fmtFx(h.fx, cur);
+      }
+      return '<div class="hist-item">' +
+        '<div class="hist-head"><span class="hist-type">' + (names[h.type] || esc(h.type)) + '</span><span class="quiet small">' + dateDot(h.date) + '</span></div>' +
+        '<div class="hist-detail">' + detail + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- render: main screen ---------- */
+  function renderTabs() {
+    var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
+    pairs.forEach(function (p) {
+      p[0].classList.toggle('active', p[1]);
+      p[0].setAttribute('aria-selected', p[1] ? 'true' : 'false');
+    });
+    els.paneStatus.hidden = state.tab !== 'status';
+    els.paneActive.hidden = state.tab !== 'active';
+    els.paneDone.hidden = state.tab !== 'done';
+  }
+  function renderAllocOutputs(st, cur) {
+    els.allocTotalLabel.textContent = '보유 ' + fmtFx(st.totalFx, cur);
+    els.allocStock.textContent = fmtFx(st.stockFx, cur);
+    els.allocRest.textContent = fmtFx(st.unclassified, cur);
+    els.allocRest.classList.toggle('warn', st.unclassified < -1e-9);
+    if (st.unclassified < -1e-9) {
+      els.allocWarn.hidden = false;
+      els.allocWarn.textContent = '보유 외화(' + fmtFx(st.totalFx, cur) + ')보다 ' + fmtFx(-st.unclassified, cur) + ' 많이 입력했어요. 현금·전신환 입력을 확인해 주세요.';
+    } else {
+      els.allocWarn.hidden = true;
+      els.allocWarn.textContent = '';
+    }
+  }
+  function refreshAllocOutputs() {
+    var s = snap(state.cur);
+    var st = calcStats(s);
+    renderAllocOutputs(st, CUR[state.cur]);
+  }
+  function renderStatus(s) {
+    var cur = CUR[state.cur], cfg = s.cfg, st = calcStats(s);
+    els.heroTitle.textContent = cur.name + ' 투자 현황';
+    els.heroSub.textContent = cur.short + ' · 현재 환율 ' + fmtRate(cfg.rate) + ' · 평가 환율 ' + fmtRate(st.evalRate);
+    if (!(st.totalFx > 0)) {
+      els.heroBig.textContent = '—';
+      els.heroBigUnit.textContent = '';
+      els.heroBig.className = '';
+      els.heroPnlSub.textContent = '매수를 등록하면 현재 환율 기준 평가손익이 표시됩니다.';
+    } else {
+      els.heroBig.textContent = signedInt(st.pnl);
+      els.heroBigUnit.textContent = '원';
+      els.heroBig.className = pnlClass(st.pnl);
+      els.heroPnlSub.textContent = '평가 수익률 ' + fmtPct(st.pnlPct) + ' · 평가 환율 ' + fmtRate(st.evalRate) + ' 기준';
+    }
+    els.heroFx.textContent = fmtFx(st.totalFx, cur);
+    els.heroCost.textContent = fmtWon(st.totalCost);
+    els.heroAvg.textContent = st.totalFx > 0 ? fmtRate(st.avgRate) : '—';
+    if (st.remaining >= 0) {
+      els.heroRemain.textContent = fmtWon(st.remaining);
+      els.heroRemain.classList.remove('warn');
+    } else {
+      els.heroRemain.textContent = '시드 초과 ' + fmtWon(-st.remaining);
+      els.heroRemain.classList.add('warn');
+    }
+    els.heroRemainSub.textContent = '시드 ' + fmtWon(cfg.seed) + ' 중';
+    els.doneSub.textContent = '완료 ' + st.doneCount + '건';
+    if (!st.doneCount) {
+      els.donePnl.textContent = '—'; els.donePnl.className = 'stat-v';
+      els.donePct.textContent = '—'; els.donePct.className = 'stat-v';
+    } else {
+      els.donePnl.textContent = fmtSignedWon(st.donePnl);
+      els.donePnl.className = 'stat-v ' + pnlClass(st.donePnl);
+      els.donePct.textContent = fmtPct(st.donePct);
+      els.donePct.className = 'stat-v ' + pnlClass(st.donePct);
+    }
+    renderAllocOutputs(st, cur);
+  }
+  function renderActive(s) {
+    var cur = CUR[state.cur], cfg = s.cfg;
+    els.guideBody.hidden = !state.guideOpen;
+    els.guideToggle.setAttribute('aria-expanded', state.guideOpen ? 'true' : 'false');
+    els.guideSummary.textContent = guideSummaryText(cfg);
+    els.guideList.innerHTML = planRounds(cfg, cur).map(function (r) { return guideRowHtml(r, cur); }).join('');
+    var actives = Object.keys(s.actives).map(function (id) { return s.actives[id]; });
+    actives.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id)); });
+    els.activeSub.textContent = '진행 중 ' + actives.length + '건';
+    if (!actives.length) {
+      els.activeList.innerHTML = '<div class="empty">진행 중인 거래가 없어요.<br>위의 매수 등록이나 분할 매수 가이드에서 거래를 추가해 보세요.</div>';
+    } else {
+      els.activeList.innerHTML = actives.map(function (t) { return activeRowHtml(t, cur, cfg); }).join('');
+    }
+  }
+  function renderDone(s) {
+    var cur = CUR[state.cur];
+    var list = Object.keys(s.dones).map(function (id) { return s.dones[id]; });
+    list.sort(function (a, b) { return String(b.sellDate || '').localeCompare(String(a.sellDate || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id)); });
+    els.doneListSub.textContent = '완료 ' + list.length + '건';
+    if (!list.length) {
+      els.doneList.innerHTML = '<div class="empty">완료된 거래가 없어요.<br>진행 중 거래를 매도하면 여기에 기록됩니다.</div>';
+    } else {
+      els.doneList.innerHTML = list.map(function (d) { return doneRowHtml(d, cur); }).join('');
+    }
+  }
+  function render() {
+    var s = snap(state.cur);
+    renderTabs();
+    renderStatus(s);
+    renderActive(s);
+    renderDone(s);
+  }
+  function populateInputs(s) {
+    var cur = CUR[state.cur], cfg = s.cfg, alloc = s.alloc;
+    els.gSeed.value = fmtInt(cfg.seed);
+    els.gSplits.value = String(cfg.splits);
+    els.gBase.value = fmtNum(cfg.base, 2);
+    els.gDiff.value = fmtNum(cfg.diff, cfg.diffUnit === 'pct' ? 3 : 2);
+    els.gProfit.value = fmtNum(cfg.profit, cfg.profitUnit === 'pct' ? 3 : 2);
+    setSegBtn(els.gDiffWon, cfg.diffUnit === 'won');
+    setSegBtn(els.gDiffPct, cfg.diffUnit === 'pct');
+    setSegBtn(els.gProfitWon, cfg.profitUnit === 'won');
+    setSegBtn(els.gProfitPct, cfg.profitUnit === 'pct');
+    els.lblGBase.textContent = '1회차 기준 환율 (원 / ' + cur.basis + ')';
+    els.allocCash.value = alloc.cash ? fmtNum(alloc.cash, cur.decimals) : '0';
+    els.allocWire.value = alloc.wire ? fmtNum(alloc.wire, cur.decimals) : '0';
+    els.allocCashUnit.textContent = cur.short;
+    els.allocWireUnit.textContent = cur.short;
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastTimer = null; els.toast.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- sheet base ---------- */
+  var closeTimer = null;
+  function showSheet() {
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    document.documentElement.classList.add('sheet-open');
+    els.sheetBackdrop.hidden = false;
+    els.sheet.hidden = false;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        if (state.sheet) {
+          els.sheetBackdrop.classList.add('show');
+          els.sheet.classList.add('show');
+        }
+      });
+    }
+  }
+  function hideSheetNow() {
+    els.sheet.classList.remove('show');
+    els.sheetBackdrop.classList.remove('show');
+    els.sheet.hidden = true;
+    els.sheetBackdrop.hidden = true;
+    document.documentElement.classList.remove('sheet-open');
+  }
+  function closeSheet(immediate) {
+    state.sheet = null;
+    state.confirm = null;
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    document.documentElement.classList.remove('sheet-open');
+    if (immediate) { hideSheetNow(); return; }
+    els.sheet.classList.remove('show');
+    els.sheetBackdrop.classList.remove('show');
+    closeTimer = setTimeout(function () {
+      closeTimer = null;
+      if (!state.sheet) hideSheetNow();
+    }, 180);
+  }
+
+  function sheetHead(title, sub, back) {
+    return '<div class="sheet-head">' +
+      '<div class="sheet-head-main">' +
+        (back ? '<button type="button" class="icon-btn back-btn" data-action="sheet-back" aria-label="뒤로"><svg class="glyph" aria-hidden="true"><use href="#glyph-arrow-left"></use></svg></button>' : '') +
+        '<div><h2 class="sheet-title" id="sheetTitle">' + title + '</h2>' + (sub ? '<div class="sheet-sub">' + sub + '</div>' : '') + '</div>' +
+      '</div>' +
+      '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>' +
+    '</div>';
+  }
+
+  /* ---------- sheet builders ---------- */
+  function buildSettings() {
+    var cur = CUR[state.cur], cfg = loadCfg(state.cur);
+    function inp(id, v, dec) {
+      return '<div class="field"><div class="field-head"><label for="' + id + '">' + v[1] + '</label></div><div class="control"><input class="num" id="' + id + '" type="text" inputmode="' + (dec ? 'decimal' : 'numeric') + '" autocomplete="off" value="' + v[0] + '"></div></div>';
+    }
+    return sheetHead('환율·시드 설정', cur.short + ' · ' + cur.basis + ' 기준 · 통화별로 따로 저장됩니다') +
+      '<div class="sheet-fields">' +
+        inp('setRate', [String(cfg.rate), '현재 환율 (원 / ' + cur.basis + ')'], 1) +
+        inp('setSeed', [String(cfg.seed), '전체 시드금액 (원)'], 0) +
+        inp('setSpread', [String(cfg.spread), '환전 스프레드 (%)'], 1) +
+        inp('setWaiver', [String(cfg.waiver), '환전 수수료 우대율 (%)'], 1) +
+      '</div>' +
+      '<div class="chip-row">' +
+        '<button type="button" class="chip' + (cfg.spread === 0 && cfg.waiver === 100 ? ' active' : '') + '" data-action="preset-zero">스프레드 0% · 우대 100%</button>' +
+        '<button type="button" class="chip' + (cfg.spread === 1 && cfg.waiver === 95 ? ' active' : '') + '" data-action="preset-kiwoom">스프레드 1% · 우대 95%</button>' +
+      '</div>' +
+      '<div class="preview" id="setPreview"></div>' +
+      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다.</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn primary" data-action="close-sheet">완료</button></div>';
+  }
+
+  function buildAddBuy() {
+    var cur = CUR[state.cur], d = state.sheet;
+    var unit = d.amountUnit === 'won' ? 'won' : 'fx';
+    var amtLabel = unit === 'won' ? '매수 원화 (원)' : '매수 외화 (' + cur.short + ')';
+    var ph = unit === 'won' ? '1,000,000' : (cur.code === 'usd' ? '750.19' : '121,802');
+    return sheetHead(cur.name + ' 매수 등록', cur.short + ' · 현재 환율을 기준으로 기록합니다') +
+      '<form id="abForm" class="sheet-form" novalidate>' +
+        '<div class="sheet-fields">' +
+          '<div class="field span2"><div class="field-head"><label for="abRate">매수 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="abRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abAmount" id="abAmountLabel">' + amtLabel + '</label></div><div class="control">' +
+            '<input class="num" id="abAmount" type="text" inputmode="' + (unit === 'won' ? 'numeric' : 'decimal') + '" autocomplete="off" placeholder="' + ph + '" value="' + esc(d.amount) + '">' +
+            '<div class="seg" role="group" aria-label="금액 입력 단위">' +
+              '<button type="button" class="' + (unit === 'fx' ? 'active' : '') + '" data-action="ab-unit-fx" aria-pressed="' + (unit === 'fx') + '">외화</button>' +
+              '<button type="button" class="' + (unit === 'won' ? 'active' : '') + '" data-action="ab-unit-won" aria-pressed="' + (unit === 'won') + '">원화</button>' +
+            '</div>' +
+          '</div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abDate">매수일</label></div><div class="control"><input id="abDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abMemo">메모 (선택)</label></div><div class="control"><input class="num" id="abMemo" type="text" autocomplete="off" placeholder="예: 1회차, 1,300원 지지선" value="' + esc(d.memo) + '"></div></div>' +
+        '</div>' +
+        '<div class="preview" id="abPreview"></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="close-sheet">취소</button><button type="submit" class="btn primary">등록</button></div>' +
+      '</form>';
+  }
+
+  function buildTradeDetail() {
+    var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id];
+    if (!t) return '';
+    var m = tradeMetrics(t, cur, s.cfg);
+    var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
+    var orig = rnd(t.rate + (t.shortTotal || 0), 2);
+    var locked = isLocked(t);
+    var rows = '';
+    rows += kv('매수일', dateDot(t.date));
+    rows += kv('매수 환율' + (hasShort ? ' (조정 평단)' : ''), fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : ''));
+    if (hasShort) rows += kv('최초 매수 환율', fmtRate(orig));
+    rows += kv('보유 외화', fmtFx(t.fx, cur) + ((t.stockFx || 0) > 1e-9 ? ' <span class="quiet small">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : ''));
+    rows += kv('매입 원화', fmtWon(m.cost));
+    rows += kv('현재 환율', fmtRate(s.cfg.rate));
+    rows += kv('평가 환율', fmtRate(m.evalRate) + ' <span class="quiet small">(스프레드 ' + fmtNum(s.cfg.spread, 2) + '% · 우대 ' + fmtNum(s.cfg.waiver, 2) + '%)</span>');
+    rows += '<div class="kv"><span class="k">평가 손익</span><span class="v ' + pnlClass(m.pnl) + '">' + fmtSignedWon(m.pnl) + ' <span class="small">(' + fmtPct(m.pnlPct) + ')</span></span></div>';
+    if (t.memo) rows += kv('메모', esc(t.memo));
+
+    var dis = locked ? ' disabled' : '';
+    var actions = '<div class="action-grid">' +
+      '<button type="button" class="btn primary" data-action="open-sell"' + dis + '>매도</button>' +
+      '<button type="button" class="btn subtle" data-action="open-partial"' + dis + '>분할 매도</button>' +
+      '<button type="button" class="btn subtle" data-action="open-short"' + dis + '>공매도</button>' +
+      '<button type="button" class="btn subtle action-wide" data-action="open-stock">주식 매수·매도</button>' +
+    '</div>';
+    if (locked) {
+      actions += '<div class="lock-note"><svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg><span>주식으로 매수한 ' + fmtFx(t.stockFx, cur) + '이 있어 매도·분할 매도·공매도가 잠겨 있어요. 주식 매도로 현금화하면 풀립니다.</span></div>';
+    }
+    var confirmHtml;
+    if (state.confirm === 'delete') {
+      confirmHtml = '<div class="confirm-bar"><div class="confirm-text">이 거래를 삭제할까요? 기록한 이력도 함께 사라져요.</div><div class="confirm-actions"><button type="button" class="btn subtle" data-action="cancel-delete">취소</button><button type="button" class="btn danger" data-action="do-delete">삭제</button></div></div>';
+    } else {
+      confirmHtml = '<button type="button" class="btn ghost-danger delete-btn" data-action="ask-delete"><svg class="glyph" aria-hidden="true"><use href="#glyph-trash"></use></svg>삭제</button>';
+    }
+    var badgeRow = tradeBadgesHtml(t);
+    return sheetHead('세부 거래 내역', dateDot(t.date) + (t.memo ? ' · ' + esc(t.memo) : '')) +
+      (badgeRow ? '<div class="badge-row">' + badgeRow + '</div>' : '') +
+      '<div class="kv-list">' + rows + '</div>' +
+      '<div class="section-label">거래 이력</div>' + historyHtml(t.history, cur) +
+      actions + confirmHtml;
+  }
+
+  function buildSellForm() {
+    var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
+    if (!t) return '';
+    return sheetHead('매도', '전액 매도하면 투자 완료 탭으로 이동합니다', true) +
+      '<div class="kv-list">' +
+        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv('매수 평단', fmtRate(t.rate)) +
+        kv('매입 원화', fmtWon(tradeCost(t, cur))) +
+      '</div>' +
+      '<form id="sellForm" class="sheet-form" novalidate>' +
+        '<div class="sheet-fields">' +
+          '<div class="field span2"><div class="field-head"><label for="sellRate">매도 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="sellRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="sellDate">매도일</label></div><div class="control"><input id="sellDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+        '</div>' +
+        '<div class="preview" id="sellPreview"></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">매도 확정</button></div>' +
+      '</form>';
+  }
+
+  function buildPartialForm() {
+    var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
+    if (!t) return '';
+    return sheetHead('분할 매도', '일부만 매도하고 남은 외화는 투자 진행 중에 유지합니다', true) +
+      '<div class="kv-list">' +
+        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv('매수 평단', fmtRate(t.rate)) +
+        kv('매입 원화', fmtWon(tradeCost(t, cur))) +
+      '</div>' +
+      '<form id="partialForm" class="sheet-form" novalidate>' +
+        '<div class="sheet-fields">' +
+          '<div class="field span2"><div class="field-head"><label for="psFx">매도 외화 (' + cur.short + ') <span class="quiet small">최대 ' + fmtFx(t.fx, cur) + '</span></label></div><div class="control"><input class="num" id="psFx" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.code === 'usd' ? '375.10' : '50,000') + '" value="' + esc(d.fx) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="psRate">매도 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="psRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="psDate">매도일</label></div><div class="control"><input id="psDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+        '</div>' +
+        '<div class="preview" id="psPreview"></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">분할 매도 확정</button></div>' +
+      '</form>';
+  }
+
+  function buildShortForm() {
+    var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
+    if (!t) return '';
+    return sheetHead('공매도', '공매도(매도) 환율 − 재매수 환율만큼 매수 평단가를 낮춥니다', true) +
+      '<div class="kv-list">' +
+        kv('매수 평단', fmtRate(t.rate)) +
+        kv('보유 외화', fmtFx(t.fx, cur)) +
+      '</div>' +
+      '<form id="shortForm" class="sheet-form" novalidate>' +
+        '<div class="sheet-fields">' +
+          '<div class="field"><div class="field-head"><label for="shShort">공매도 환율 (원)</label></div><div class="control"><input class="num" id="shShort" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.shortRate) + '"></div></div>' +
+          '<div class="field"><div class="field-head"><label for="shRebuy">재매수 환율 (원)</label></div><div class="control"><input class="num" id="shRebuy" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rebuyRate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="shDate">거래일</label></div><div class="control"><input id="shDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+        '</div>' +
+        '<div class="preview" id="shortPreview"></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">공매도 기록</button></div>' +
+      '</form>';
+  }
+
+  function buildStockForm() {
+    var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
+    if (!t) return '';
+    var stockFx = t.stockFx || 0;
+    var cashAvail = Math.max(0, rnd(t.fx - stockFx, cur.decimals));
+    var mode = d.mode === 'sell' ? 'sell' : 'buy';
+    var maxAmt = mode === 'sell' ? stockFx : cashAvail;
+    return sheetHead('주식 매수·매도', '주식으로 잠긴 외화는 매도·분할 매도·공매도가 잠깁니다', true) +
+      '<div class="kv-list">' +
+        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv('주식 보유', fmtFx(stockFx, cur)) +
+        kv('현금화 가능', fmtFx(cashAvail, cur)) +
+      '</div>' +
+      '<div class="seg seg-wide" role="group" aria-label="주식 거래 종류" style="margin-top:12px;width:100%;">' +
+        '<button type="button" class="' + (mode === 'buy' ? 'active' : '') + '" style="flex:1;width:auto;" data-action="stock-mode-buy" aria-pressed="' + (mode === 'buy') + '">주식 매수</button>' +
+        '<button type="button" class="' + (mode === 'sell' ? 'active' : '') + '" style="flex:1;width:auto;" data-action="stock-mode-sell" aria-pressed="' + (mode === 'sell') + '"' + (stockFx > 1e-9 ? '' : ' disabled') + '>주식 매도</button>' +
+      '</div>' +
+      '<form id="stockForm" class="sheet-form" novalidate>' +
+        '<div class="sheet-fields">' +
+          '<div class="field span2"><div class="field-head"><label for="stkAmount">' + (mode === 'sell' ? '주식 매도 금액' : '주식 매수 금액') + ' (' + cur.short + ') <span class="quiet small">최대 ' + fmtFx(maxAmt, cur) + '</span></label></div><div class="control">' +
+            '<input class="num" id="stkAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.code === 'usd' ? '200.00' : '20,000') + '" value="' + esc(d.amount) + '">' +
+            '<button type="button" class="btn subtle" data-action="stock-all" style="flex:none;padding:0 14px;">전액</button>' +
+          '</div></div>' +
+        '</div>' +
+        '<div class="preview" id="stockPreview"></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">' + (mode === 'sell' ? '주식 매도' : '주식 매수') + '</button></div>' +
+      '</form>';
+  }
+
+  function buildDoneDetail() {
+    var cur = CUR[state.cur], s = snap(state.cur), d = s.dones[state.sheet.id];
+    if (!d) return '';
+    var rows = '';
+    rows += kv('매수일', dateDot(d.date));
+    rows += kv('매수가 (평단)', fmtRate(d.buyRate));
+    rows += kv('매도가', fmtRate(d.sellRate));
+    rows += kv('수량', fmtFx(d.fx, cur));
+    rows += kv('매입 원화', fmtWon(d.cost));
+    rows += kv('매도 금액', fmtWon(d.proceeds));
+    rows += '<div class="kv"><span class="k">확정 손익</span><span class="v ' + pnlClass(d.pnl) + '">' + fmtSignedWon(d.pnl) + ' <span class="small">(' + fmtPct(d.pnlPct) + ')</span></span></div>';
+    rows += kv('확정 수익률', '<span class="' + pnlClass(d.pnlPct) + '">' + fmtPct(d.pnlPct) + '</span>');
+    rows += kv('완료일', dateDot(d.sellDate));
+    if (d.memo) rows += kv('메모', esc(d.memo));
+    var badgeRow = '<div class="badge-row">' + (d.partial ? '<span class="badge">분할 매도</span>' : '<span class="badge">전액 매도</span>') + '</div>';
+    var actions;
+    if (state.confirm === 'recover') {
+      actions = '<div class="confirm-bar"><div class="confirm-text">이 거래를 매도 이전(투자 진행 중) 상태로 되돌릴까요?</div><div class="confirm-actions"><button type="button" class="btn subtle" data-action="cancel-recover">취소</button><button type="button" class="btn primary" data-action="do-recover">복구</button></div></div>';
+    } else {
+      actions = '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="close-sheet">닫기</button><button type="button" class="btn primary" data-action="ask-recover"><svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>복구</button></div>';
+    }
+    return sheetHead('세부 거래 이력', '완료일 ' + dateDot(d.sellDate)) +
+      badgeRow +
+      '<div class="kv-list">' + rows + '</div>' +
+      '<div class="section-label">거래 이력</div>' + historyHtml(d.history, cur) +
+      actions;
+  }
+
+  function renderSheet() {
+    if (!state.sheet) return;
+    var k = state.sheet.kind;
+    var html = '';
+    if (k === 'settings') html = buildSettings();
+    else if (k === 'addBuy') html = buildAddBuy();
+    else if (k === 'trade') html = buildTradeDetail();
+    else if (k === 'sell') html = buildSellForm();
+    else if (k === 'partial') html = buildPartialForm();
+    else if (k === 'short') html = buildShortForm();
+    else if (k === 'stock') html = buildStockForm();
+    else if (k === 'done') html = buildDoneDetail();
+    if (!html) { closeSheet(true); return; }
+    els.sheetContent.innerHTML = html;
+    els.sheet.scrollTop = 0;
+    updateSheetPreview();
+  }
+
+  function showSheetError(id, msg) {
+    var el = $(id);
+    if (el) el.innerHTML = warnHtml(msg);
+  }
+
+  /* ---------- sheet previews ---------- */
+  function updateSheetPreview() {
+    var st = state.sheet;
+    if (!st) return;
+    var cur = CUR[state.cur];
+    if (st.kind === 'addBuy') {
+      var ab = $('abPreview');
+      if (!ab) return;
+      var rate = toNum(st.rate), amount = toNum(st.amount);
+      if (!(rate > 0) || !(amount > 0)) { ab.innerHTML = hintHtml('환율과 금액을 입력하면 예상 매수 내역이 표시됩니다.'); return; }
+      var fx, won;
+      if (st.amountUnit === 'won') { won = Math.round(amount); fx = rnd(won / rate * cur.unit, cur.decimals); }
+      else { fx = rnd(amount, cur.decimals); won = Math.round(fx / cur.unit * rate); }
+      if (!(fx > 0)) { ab.innerHTML = warnHtml('매수 금액이 너무 작아요.'); return; }
+      ab.innerHTML = pvRow('매수 외화', fmtFx(fx, cur)) + pvRow('매입 원화', fmtWon(won)) + pvRow('평균 매수 단가', fmtRate(won / (fx / cur.unit)));
+    } else if (st.kind === 'sell') {
+      var sp = $('sellPreview');
+      if (!sp) return;
+      var s = snap(state.cur), t = s.actives[st.id];
+      if (!t) { sp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
+      var sr = toNum(st.rate);
+      if (!(sr > 0)) { sp.innerHTML = hintHtml('매도 환율을 입력하면 예상 확정 손익이 표시됩니다.'); return; }
+      var cost = tradeCost(t, cur), proceeds = t.fx / cur.unit * sr, pnl = proceeds - cost, pct = cost > 0 ? pnl / cost * 100 : 0;
+      sp.innerHTML = pvRow('매도 금액', fmtWon(proceeds)) +
+        pvRow('예상 확정 손익', '<span class="' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(pct) + ')</span>');
+    } else if (st.kind === 'partial') {
+      var pp = $('psPreview');
+      if (!pp) return;
+      var s2 = snap(state.cur), t2 = s2.actives[st.id];
+      if (!t2) { pp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
+      var amt = toNum(st.fx), pr = toNum(st.rate);
+      if (!(amt > 0)) { pp.innerHTML = hintHtml('매도할 외화 수량을 입력하면 예상 손익이 표시됩니다. 최대 ' + fmtFx(t2.fx, cur) + '.'); return; }
+      if (amt > t2.fx + 1e-6) { pp.innerHTML = warnHtml('보유 외화(' + fmtFx(t2.fx, cur) + ')보다 많이 매도할 수 없어요.'); return; }
+      if (!(pr > 0)) { pp.innerHTML = hintHtml('매도 환율을 입력해 주세요.'); return; }
+      var sellFx = rnd(amt, cur.decimals);
+      if (sellFx >= t2.fx - 1e-6) {
+        var cAll = tradeCost(t2, cur), pAll = t2.fx / cur.unit * pr, pnlAll = pAll - cAll, pctAll = cAll > 0 ? pnlAll / cAll * 100 : 0;
+        pp.innerHTML = pvRow('매도 외화', fmtFx(t2.fx, cur)) + pvRow('매도 금액', fmtWon(pAll)) +
+          pvRow('예상 확정 손익', '<span class="' + pnlClass(pnlAll) + '">' + fmtSignedWon(pnlAll) + ' (' + fmtPct(pctAll) + ')</span>') +
+          pvRow('결과', '전액 매도 → 투자 완료로 이동');
+        return;
+      }
+      var cPart = sellFx / cur.unit * t2.rate, pPart = sellFx / cur.unit * pr, pnlPart = pPart - cPart, pctPart = cPart > 0 ? pnlPart / cPart * 100 : 0;
+      pp.innerHTML = pvRow('매도 외화', fmtFx(sellFx, cur)) + pvRow('매도 금액', fmtWon(pPart)) +
+        pvRow('예상 확정 손익', '<span class="' + pnlClass(pnlPart) + '">' + fmtSignedWon(pnlPart) + ' (' + fmtPct(pctPart) + ')</span>') +
+        pvRow('매도 후 잔여', fmtFx(t2.fx - sellFx, cur));
+    } else if (st.kind === 'short') {
+      var shp = $('shortPreview');
+      if (!shp) return;
+      var s3 = snap(state.cur), t3 = s3.actives[st.id];
+      if (!t3) { shp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
+      var sr2 = toNum(st.shortRate), rr = toNum(st.rebuyRate);
+      if (!(sr2 > 0) || !(rr > 0)) { shp.innerHTML = hintHtml('공매도 환율과 재매수 환율을 입력하면 조정 평단가가 표시됩니다.'); return; }
+      var unitProfit = rnd(sr2 - rr, 2);
+      var before = t3.rate;
+      var after = Math.max(0.01, rnd(before - unitProfit, 2));
+      var actual = rnd(before - after, 2);
+      shp.innerHTML = pvRow('환차익', '<span class="' + pnlClass(unitProfit) + '">' + fmtSignedRate(unitProfit) + '</span>') +
+        pvRow('조정 평단', fmtRate(after) + ' <span class="quiet small">(' + adjDelta(actual) + ')</span>') +
+        pvRow('기존 평단', fmtRate(before));
+    } else if (st.kind === 'stock') {
+      var stp = $('stockPreview');
+      if (!stp) return;
+      var s4 = snap(state.cur), t4 = s4.actives[st.id];
+      if (!t4) { stp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
+      var amt4 = toNum(st.amount);
+      var stockFx = t4.stockFx || 0;
+      var cashAvail = Math.max(0, rnd(t4.fx - stockFx, cur.decimals));
+      var mode = st.mode === 'sell' ? 'sell' : 'buy';
+      var maxAmt = mode === 'sell' ? stockFx : cashAvail;
+      if (!(amt4 > 0)) { stp.innerHTML = hintHtml((mode === 'sell' ? '매도' : '매수') + '할 금액을 입력하세요. 최대 ' + fmtFx(maxAmt, cur) + '.'); return; }
+      if (amt4 > maxAmt + 1e-6) {
+        stp.innerHTML = warnHtml(mode === 'buy'
+          ? '주식으로 매수할 수 있는 금액은 최대 ' + fmtFx(cashAvail, cur) + '예요.'
+          : '주식으로 보유한 금액은 최대 ' + fmtFx(stockFx, cur) + '예요.');
+        return;
+      }
+      var rAmt = rnd(amt4, cur.decimals);
+      var newStock = mode === 'buy' ? rnd(stockFx + rAmt, cur.decimals) : rnd(stockFx - rAmt, cur.decimals);
+      var newCash = Math.max(0, rnd(t4.fx - newStock, cur.decimals));
+      stp.innerHTML = pvRow('주식 보유', fmtFx(newStock, cur)) + pvRow('현금화 가능', fmtFx(newCash, cur)) +
+        (newStock <= 1e-9 ? pvRow('잠금', '해제됨 — 매도·공매도 가능') : '');
+    } else if (st.kind === 'settings') {
+      var setp = $('setPreview');
+      if (!setp) return;
+      var cfg = loadCfg(state.cur);
+      setp.innerHTML = pvRow('현재 설정 기준 평가 환율', fmtRate(evalSellRate(cfg.rate, cfg))) +
+        pvRow('현재 환율', fmtRate(cfg.rate)) +
+        pvRow('1회차 기준 환율', fmtRate(cfg.base)) +
+        pvRow('전체 시드', fmtWon(cfg.seed));
+    }
+  }
+
+  /* ---------- sheet actions ---------- */
+  function openSheet(kind, id) {
+    var cfg = loadCfg(state.cur);
+    var today = todayStr();
+    state.confirm = null;
+    if (kind === 'addBuy') state.sheet = { kind: 'addBuy', amountUnit: 'fx', rate: String(cfg.rate), amount: '', date: today, memo: '' };
+    else if (kind === 'settings') state.sheet = { kind: 'settings' };
+    else if (kind === 'trade' || kind === 'done') state.sheet = { kind: kind, id: id };
+    else if (kind === 'sell') state.sheet = { kind: 'sell', id: id, rate: String(cfg.rate), date: today };
+    else if (kind === 'partial') state.sheet = { kind: 'partial', id: id, fx: '', rate: String(cfg.rate), date: today };
+    else if (kind === 'short') state.sheet = { kind: 'short', id: id, shortRate: String(cfg.rate), rebuyRate: String(cfg.rate), date: today };
+    else if (kind === 'stock') {
+      var s = snap(state.cur), t = s.actives[id];
+      var m = (t && (t.stockFx || 0) > 1e-9 && (t.fx - t.stockFx) <= 1e-9) ? 'sell' : 'buy';
+      state.sheet = { kind: 'stock', id: id, mode: m, amount: '' };
+    }
+    renderSheet();
+    showSheet();
+  }
+
+  function submitAddBuy() {
+    var d = state.sheet;
+    var res = addBuy({ cur: state.cur, rate: d.rate, amount: d.amount, amountUnit: d.amountUnit, date: d.date, memo: d.memo });
+    if (!res.ok) { showSheetError('abPreview', res.error); return; }
+    closeSheet(false);
+    render();
+    toast('매수를 등록했어요');
+  }
+  function submitSell() {
+    var d = state.sheet;
+    var res = sellTrade(state.cur, d.id, d.rate, d.date);
+    if (!res.ok) { showSheetError('sellPreview', res.error); return; }
+    closeSheet(false);
+    switchTab('done');
+    toast('매도를 기록했어요');
+  }
+  function submitPartial() {
+    var d = state.sheet;
+    var res = partialSell(state.cur, d.id, d.fx, d.rate, d.date);
+    if (!res.ok) { showSheetError('psPreview', res.error); return; }
+    closeSheet(false);
+    if (res.full) {
+      switchTab('done');
+      toast('전액 매도되어 투자 완료로 이동했어요');
+    } else {
+      render();
+      toast('분할 매도를 기록했어요');
+    }
+  }
+  function submitShort() {
+    var d = state.sheet;
+    var id = d.id;
+    var res = shortTrade(state.cur, id, d.shortRate, d.rebuyRate, d.date);
+    if (!res.ok) { showSheetError('shortPreview', res.error); return; }
+    render();
+    openSheet('trade', id);
+    toast('공매도를 반영했어요');
+  }
+  function submitStock() {
+    var d = state.sheet;
+    var id = d.id;
+    var res = stockTrade(state.cur, id, d.mode, d.amount, todayStr());
+    if (!res.ok) { showSheetError('stockPreview', res.error); return; }
+    render();
+    openSheet('trade', id);
+    toast(d.mode === 'sell' ? '주식 매도를 기록했어요 (현금화)' : '주식 매수를 기록했어요');
+  }
+
+  function handleSheetAction(act, btn) {
+    var sh = state.sheet;
+    if (!sh) return;
+    if (act === 'close-sheet') { closeSheet(false); return; }
+    if (act === 'sheet-back') {
+      if (sh.kind === 'sell' || sh.kind === 'partial' || sh.kind === 'short' || sh.kind === 'stock') openSheet('trade', sh.id);
+      return;
+    }
+    if (act === 'open-sell') { openSheet('sell', sh.id); return; }
+    if (act === 'open-partial') { openSheet('partial', sh.id); return; }
+    if (act === 'open-short') { openSheet('short', sh.id); return; }
+    if (act === 'open-stock') { openSheet('stock', sh.id); return; }
+    if (act === 'ask-delete') { state.confirm = 'delete'; renderSheet(); return; }
+    if (act === 'cancel-delete') { state.confirm = null; renderSheet(); return; }
+    if (act === 'do-delete') {
+      var id = sh.id;
+      deleteTrade(state.cur, id);
+      closeSheet(false);
+      render();
+      toast('거래를 삭제했어요');
+      return;
+    }
+    if (act === 'ask-recover') { state.confirm = 'recover'; renderSheet(); return; }
+    if (act === 'cancel-recover') { state.confirm = null; renderSheet(); return; }
+    if (act === 'do-recover') {
+      var doneId = sh.id;
+      var res = recoverDone(state.cur, doneId);
+      closeSheet(false);
+      if (res.ok) {
+        switchTab('active');
+        toast(res.mode === 'merged' ? '분할 매도를 되돌려 투자 진행 중으로 합쳤어요' : '투자 진행 중으로 복구했어요');
+      } else {
+        render();
+        toast(res.error || '복구하지 못했어요');
+      }
+      return;
+    }
+    if (act === 'preset-zero' || act === 'preset-kiwoom') {
+      var cfg = loadCfg(state.cur);
+      if (act === 'preset-zero') { cfg.spread = 0; cfg.waiver = 100; }
+      else { cfg.spread = 1; cfg.waiver = 95; }
+      saveCfg(state.cur, cfg);
+      renderSheet();
+      render();
+      return;
+    }
+    if (act === 'ab-unit-fx' || act === 'ab-unit-won') {
+      if (sh.kind !== 'addBuy') return;
+      sh.amountUnit = act === 'ab-unit-won' ? 'won' : 'fx';
+      renderSheet();
+      return;
+    }
+    if (act === 'stock-mode-buy' || act === 'stock-mode-sell') {
+      if (sh.kind !== 'stock') return;
+      var s = snap(state.cur), t = s.actives[sh.id];
+      if (!t) return;
+      if (act === 'stock-mode-sell' && !((t.stockFx || 0) > 1e-9)) return;
+      sh.mode = act === 'stock-mode-sell' ? 'sell' : 'buy';
+      sh.amount = '';
+      renderSheet();
+      return;
+    }
+    if (act === 'stock-all') {
+      if (sh.kind !== 'stock') return;
+      var s2 = snap(state.cur), t2 = s2.actives[sh.id], cur = CUR[state.cur];
+      if (!t2) return;
+      var stockFx = t2.stockFx || 0;
+      var maxAmt = sh.mode === 'sell' ? stockFx : Math.max(0, rnd(t2.fx - stockFx, cur.decimals));
+      sh.amount = String(rnd(maxAmt, cur.decimals));
+      renderSheet();
+      return;
+    }
+  }
+
+  function onSheetField(id, value) {
+    var st = state.sheet;
+    if (!st) return;
+    if (st.kind === 'settings') {
+      var cfg = loadCfg(state.cur);
+      if (id === 'setRate') {
+        var v = toNum(value);
+        if (v > 0) { cfg.rate = rnd(v, 2); saveCfg(state.cur, cfg); render(); }
+      } else if (id === 'setSeed') {
+        var v2 = toNum(value);
+        if (v2 >= 0) { cfg.seed = Math.round(v2); saveCfg(state.cur, cfg); render(); }
+      } else if (id === 'setSpread') {
+        var v3 = toNum(value);
+        if (v3 >= 0 && v3 <= 100) { cfg.spread = rnd(v3, 2); saveCfg(state.cur, cfg); render(); }
+      } else if (id === 'setWaiver') {
+        var v4 = toNum(value);
+        if (v4 >= 0 && v4 <= 100) { cfg.waiver = rnd(v4, 2); saveCfg(state.cur, cfg); render(); }
+      }
+      updateSheetPreview();
+      return;
+    }
+    if (st.kind === 'addBuy') {
+      if (id === 'abRate') st.rate = value;
+      else if (id === 'abAmount') st.amount = value;
+      else if (id === 'abDate') st.date = value;
+      else if (id === 'abMemo') st.memo = value;
+      updateSheetPreview();
+      return;
+    }
+    if (st.kind === 'sell') {
+      if (id === 'sellRate') st.rate = value;
+      else if (id === 'sellDate') st.date = value;
+      updateSheetPreview();
+      return;
+    }
+    if (st.kind === 'partial') {
+      if (id === 'psFx') st.fx = value;
+      else if (id === 'psRate') st.rate = value;
+      else if (id === 'psDate') st.date = value;
+      updateSheetPreview();
+      return;
+    }
+    if (st.kind === 'short') {
+      if (id === 'shShort') st.shortRate = value;
+      else if (id === 'shRebuy') st.rebuyRate = value;
+      else if (id === 'shDate') st.date = value;
+      updateSheetPreview();
+      return;
+    }
+    if (st.kind === 'stock') {
+      if (id === 'stkAmount') st.amount = value;
+      updateSheetPreview();
+      return;
+    }
+  }
+
+  function handleSheetSubmit(formId) {
+    if (formId === 'abForm') submitAddBuy();
+    else if (formId === 'sellForm') submitSell();
+    else if (formId === 'partialForm') submitPartial();
+    else if (formId === 'shortForm') submitShort();
+    else if (formId === 'stockForm') submitStock();
+  }
+
+  /* ---------- guide plan registration ---------- */
+  function registerPlanRound(i) {
+    var s = snap(state.cur), cur = CUR[state.cur];
+    var rounds = planRounds(s.cfg, cur);
+    var r = rounds[i - 1];
+    if (!r) return { ok: false, error: '회차를 찾을 수 없어요.' };
+    var res = addBuy({ cur: state.cur, rate: String(r.rate), amount: String(r.alloc), amountUnit: 'won', date: todayStr(), memo: i + '회차 (분할 가이드)' });
+    if (!res.ok) { toast(res.error); return res; }
+    render();
+    toast(i + '회차를 투자 진행 중에 등록했어요');
+    return res;
+  }
+
+  /* ---------- navigation ---------- */
+  function switchCurrency(code) {
+    if (code !== 'usd' && code !== 'jpy') return;
+    if (code === state.cur) return;
+    state.cur = code;
+    ssSet(CUR_SESSION_KEY, code);
+    closeSheet(true);
+    populateInputs(snap(code));
+    render();
+  }
+  function switchTab(tab) {
+    if (tab !== 'status' && tab !== 'active' && tab !== 'done') return;
+    state.tab = tab;
+    ssSet(TAB_SESSION_KEY, tab);
+    render();
+  }
+
+  /* ---------- static field bindings ---------- */
+  function bindGuideField(el, key, dec) {
+    el.addEventListener('focus', function () {
+      var cfg = loadCfg(state.cur);
+      el.value = String(cfg[key]);
+    });
+    el.addEventListener('input', function () {
+      var v = toNum(el.value);
+      if (!Number.isFinite(v)) return;
+      var cfg = loadCfg(state.cur);
+      if (key === 'seed') { if (v < 0) return; cfg.seed = Math.round(v); }
+      else if (key === 'splits') { if (v < 1) return; cfg.splits = Math.min(50, Math.max(1, Math.round(v))); }
+      else if (key === 'base') { if (v <= 0) return; cfg.base = rnd(v, 2); }
+      else if (key === 'diff') { cfg.diff = rnd(v, cfg.diffUnit === 'pct' ? 3 : 2); }
+      else if (key === 'profit') { cfg.profit = rnd(v, cfg.profitUnit === 'pct' ? 3 : 2); }
+      saveCfg(state.cur, cfg);
+      render();
+    });
+    el.addEventListener('blur', function () {
+      var cfg = loadCfg(state.cur);
+      if (key === 'seed') el.value = fmtInt(cfg.seed);
+      else if (key === 'splits') el.value = String(cfg.splits);
+      else if (key === 'base') el.value = fmtNum(cfg.base, 2);
+      else if (key === 'diff') el.value = fmtNum(cfg.diff, cfg.diffUnit === 'pct' ? 3 : 2);
+      else if (key === 'profit') el.value = fmtNum(cfg.profit, cfg.profitUnit === 'pct' ? 3 : 2);
+    });
+  }
+  function toggleGuideUnit(kind, next) {
+    var cfg = loadCfg(state.cur);
+    var unitKey = kind === 'diff' ? 'diffUnit' : 'profitUnit';
+    var valKey = kind === 'diff' ? 'diff' : 'profit';
+    if (cfg[unitKey] === next) return;
+    var base = cfg.base > 0 ? cfg.base : 1;
+    if (next === 'pct') cfg[valKey] = rnd(cfg[valKey] / base * 100, 3);
+    else cfg[valKey] = rnd(cfg[valKey] / 100 * base, 2);
+    cfg[unitKey] = next;
+    saveCfg(state.cur, cfg);
+    populateInputs(snap(state.cur));
+    render();
+  }
+  function bindAllocInput(el, kind) {
+    el.addEventListener('focus', function () {
+      var alloc = loadAlloc(state.cur);
+      var v = alloc[kind];
+      el.value = v ? String(v) : '';
+    });
+    el.addEventListener('input', function () {
+      var cur = CUR[state.cur];
+      var raw = String(el.value).trim();
+      if (raw === '') { saveAlloc(state.cur, kind, 0); refreshAllocOutputs(); return; }
+      var v = toNum(raw);
+      if (!Number.isFinite(v) || v < 0) return;
+      saveAlloc(state.cur, kind, rnd(v, cur.decimals));
+      refreshAllocOutputs();
+    });
+    el.addEventListener('blur', function () {
+      var cur = CUR[state.cur];
+      var alloc = loadAlloc(state.cur);
+      el.value = alloc[kind] ? fmtNum(alloc[kind], cur.decimals) : '0';
+    });
+  }
+
+  /* ---------- event wiring ---------- */
+  els.curUsd.addEventListener('click', function () { switchCurrency('usd'); });
+  els.curJpy.addEventListener('click', function () { switchCurrency('jpy'); });
+  els.tabStatus.addEventListener('click', function () { switchTab('status'); });
+  els.tabActive.addEventListener('click', function () { switchTab('active'); });
+  els.tabDone.addEventListener('click', function () { switchTab('done'); });
+  els.settingsBtn.addEventListener('click', function () { openSheet('settings'); });
+  els.addBuyBtn.addEventListener('click', function () { openSheet('addBuy'); });
+  els.guideToggle.addEventListener('click', function () {
+    state.guideOpen = !state.guideOpen;
+    ssSet(GUIDE_SESSION_KEY, state.guideOpen ? '1' : '0');
+    render();
+  });
+  els.guideList.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-plan-add]') : null;
+    if (!b) return;
+    registerPlanRound(Number(b.getAttribute('data-plan-add')));
+  });
+  els.activeList.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-open-active]') : null;
+    if (b) openSheet('trade', b.getAttribute('data-open-active'));
+  });
+  els.doneList.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-open-done]') : null;
+    if (b) openSheet('done', b.getAttribute('data-open-done'));
+  });
+
+  bindGuideField(els.gSeed, 'seed');
+  bindGuideField(els.gSplits, 'splits');
+  bindGuideField(els.gBase, 'base');
+  bindGuideField(els.gDiff, 'diff');
+  bindGuideField(els.gProfit, 'profit');
+  els.gDiffWon.addEventListener('click', function () { toggleGuideUnit('diff', 'won'); });
+  els.gDiffPct.addEventListener('click', function () { toggleGuideUnit('diff', 'pct'); });
+  els.gProfitWon.addEventListener('click', function () { toggleGuideUnit('profit', 'won'); });
+  els.gProfitPct.addEventListener('click', function () { toggleGuideUnit('profit', 'pct'); });
+
+  bindAllocInput(els.allocCash, 'cash');
+  bindAllocInput(els.allocWire, 'wire');
+
+  els.sheetBackdrop.addEventListener('click', function () { closeSheet(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.sheet) closeSheet(false);
+  });
+  els.sheet.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!b) return;
+    if (b.disabled) return;
+    handleSheetAction(b.getAttribute('data-action'), b);
+  });
+  els.sheet.addEventListener('input', function (e) {
+    if (e.target && e.target.id) onSheetField(e.target.id, e.target.value);
+  });
+  els.sheet.addEventListener('change', function (e) {
+    if (e.target && e.target.id) onSheetField(e.target.id, e.target.value);
+  });
+  els.sheet.addEventListener('submit', function (e) {
+    if (e.preventDefault) e.preventDefault();
+    var form = e.target;
+    if (form && form.id) handleSheetSubmit(form.id);
+  });
+
+  /* ---------- boot (no writes to localStorage on load) ---------- */
+  populateInputs(snap(state.cur));
+  render();
+
+  /* test hook (harmless in the app) */
+  window.__fx7 = {
+    state: state,
+    CUR: CUR,
+    snap: snap,
+    loadCfg: loadCfg,
+    saveCfg: saveCfg,
+    addBuy: addBuy,
+    sellTrade: sellTrade,
+    partialSell: partialSell,
+    shortTrade: shortTrade,
+    stockTrade: stockTrade,
+    deleteTrade: deleteTrade,
+    recoverDone: recoverDone,
+    evalSellRate: evalSellRate,
+    calcStats: function (code) { return calcStats(snap(code || state.cur)); },
+    planRounds: planRounds,
+    populateInputs: function () { populateInputs(snap(state.cur)); },
+    render: render,
+    openSheet: openSheet,
+    closeSheet: closeSheet,
+    switchCurrency: switchCurrency,
+    switchTab: switchTab,
+    registerPlanRound: registerPlanRound,
+    onSheetField: onSheetField,
+    updateSheetPreview: updateSheetPreview
+  };
+})();
+</script>
+</body>
+</html>
