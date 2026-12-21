@@ -2023,7 +2023,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
     els.guideSummary.textContent = guideSummaryText(cfg);
     els.guideList.innerHTML = planRounds(cfg, cur).map(function (r) { return guideRowHtml(r, cur); }).join('');
     var actives = Object.keys(s.actives).map(function (id) { return s.actives[id]; });
-    actives.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id)); });
+    actives.sort(function (a, b) {
+      var ap = a.shortPending ? 1 : 0, bp = b.shortPending ? 1 : 0;
+      if (ap !== bp) return ap - bp;
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id));
+    });
     els.activeSub.textContent = '진행 중 ' + actives.length + '건';
     if (!actives.length) {
       els.activeList.innerHTML = '<div class="empty">진행 중인 거래가 없어요.<br>위의 매수 등록이나 분할 매수 가이드에서 거래를 추가해 보세요.</div>';
