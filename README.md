@@ -9,8 +9,9 @@ Pickle 미니앱 `달러·엔화 투자 장부`(`mini-apps/fx-ledger/index.html`
 
 ## 실시간 환율 자동 조회
 
-- 페이지를 열 때와 통화를 바꿀 때 USD/KRW·100JPY/KRW 시장 환율을 비동기로 불러와 `cfg.rate`와 헤더 환율 칩(`#rateChip`), 평가 손익·수익률에 바로 반영합니다. 3분 이내에는 `sessionStorage` 캐시(`fx7rt_cache`)를 재사용하고, 헤더 환율 칩 오른쪽 ↻ 버튼(또는 ⚙ 설정의 **[실시간 환율 불러오기]**)을 누르면 캐시를 건너뛰고 즉시 다시 불러옵니다.
-- CORS(`Access-Control-Allow-Origin: *`)를 지원하는 API를 1순위 `api.fxratesapi.com` → 2순위 `open.er-api.com` → 3순위 `cdn.jsdelivr.net` `@fawazahmed0/currency-api` 순서로 시도합니다. 100엔/원은 `(KRW / JPY) × 100`을 소수 둘째 자리에서 반올림합니다.
+- 페이지를 열 때와 통화를 바꿀 때 USD/KRW·100JPY/KRW 환율을 비동기로 불러와 `cfg.rate`와 헤더 환율 칩(`#rateChip`), 평가 손익·수익률에 바로 반영합니다. 3분 이내에는 `sessionStorage` 캐시(`fx7rt_cache`, `v: 2` 구조 — 이전 버전 캐시는 버림)를 재사용하고, 헤더 환율 칩 오른쪽 ↻ 버튼(또는 ⚙ 설정의 **[하나은행 환율 불러오기]**)을 누르면 캐시를 건너뛰고 즉시 다시 불러옵니다.
+- **1순위는 하나은행 실시간 고시환율**입니다. 네이버 금융 계산기 API(`m.search.naver.com/p/csearch/content/qapirender.nhn`, CORS 허용, `u1=keb`)에 USD(`u2=1`)·JPY(`u2=100`)를 `Promise.all`로 병렬 요청(`&_t=` 캐시 방지)해 `country[1].value`의 쉼표를 떼어 씁니다. 두 값이 모두 합리적 범위(USD 500~3000, 100JPY 300~2500)일 때만 적용하고, 칩에는 `하나은행 환율`, 새로고침 토스트에는 `하나은행 환율을 불러왔어요 · …`로 표시합니다.
+- 하나은행 조회가 실패하면 CORS(`Access-Control-Allow-Origin: *`)를 지원하는 API를 1순위 `api.fxratesapi.com` → 2순위 `open.er-api.com` → 3순위 `cdn.jsdelivr.net` `@fawazahmed0/currency-api` 순서로 시도합니다. 이때 칩 표기는 `실시간 환율`입니다. 100엔/원은 `(KRW / JPY) × 100`을 소수 둘째 자리에서 반올림합니다.
 - 자동 갱신은 `localStorage`에 조용히(`lsSetRaw`) 저장해 Google Sheets `doPost`(동기화 저장)를 부르지 않습니다. 설정에서 환율을 직접 고치면 그 값이 우선하며, 다음 자동 갱신 전까지 그 값으로 계산합니다.
 
 ## 공매도 진행중 (2단계)
@@ -41,7 +42,7 @@ Pickle 미니앱 `달러·엔화 투자 장부`(`mini-apps/fx-ledger/index.html`
 
 ## 미니앱 원본과 다른 점
 
-- 헤더 현재 환율 칩에 실시간 환율 표시(초록 점 + `실시간 환율`)와 새로고침 버튼(↻)을 추가했습니다.
+- 헤더 현재 환율 칩에 실시간 환율 표시(초록 점 + `하나은행 환율` / 폴백 시 `실시간 환율`)와 새로고침 버튼(↻)을 추가했습니다. 환율은 하나은행 고시환율을 우선 조회합니다.
 
 - `<head>`에 Pretendard 웹폰트(jsDelivr CDN)를 추가했습니다.
 - 상단 요약 카드 배경 `_platform/backdrops/j6.jpg`를 다크 그라데이션(`linear-gradient(135deg, #121a2b 0%, #162642 100%)`)으로 대체했습니다.

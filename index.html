@@ -1295,6 +1295,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function lsRemove(k) { lsRemoveRaw(k); if (isLedgerKey(k)) scheduleSyncPush(); }
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, String(v)); } catch (e) {} }
+  function ssRemove(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
 
   function currentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
@@ -1855,10 +1856,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
   };
   var sync = { url: '', kind: 'off', detail: '', lastAt: null, timer: null, pushing: false, pending: false, dirty: false, pullSeq: 0 };
 
-  /* 실시간 시장 환율 (CORS 지원 API 3곳 순차 시도: 1순위 fxratesapi → 2순위 open.er-api → 3순위 jsDelivr currency-api) */
+  /* 실시간 환율 (1순위 하나은행 고시환율 → 실패 시 CORS 지원 API 3곳 순차 시도: fxratesapi → open.er-api → jsDelivr currency-api) */
   var FX_CACHE_KEY = 'fx7rt_cache';
+  var FX_CACHE_VERSION = 2; /* v2: 하나은행 우선 조회 구조 — 이전 fxratesapi 캐시(v1)는 버립니다 */
   var FX_CACHE_TTL = 3 * 60 * 1000;
   var FX_FETCH_TIMEOUT = 7000;
+  var FX_HANA_SOURCE = '하나은행';
+  var FX_HANA_BASE = 'https://m.search.naver.com/p/csearch/content/qapirender.nhn?key=calculator&pkid=141&q=%ED%99%98%EC%9C%A8&where=m&u1=keb&u6=standardUnit&u7=0';
   var FX_APIS = [
     {
       id: 'fxratesapi', name: 'fxratesapi.com',
@@ -2040,8 +2044,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var live = isLiveRateApplied(cur.code, cfg);
     els.rateChip.classList.toggle('is-live', live);
     els.rateChip.setAttribute('data-live', live ? '1' : '0');
-    if (els.rateChipLabel) els.rateChipLabel.textContent = live ? '실시간 환율' : '현재 환율';
-    var kind = live ? ' 실시간 환율 ' : ' 현재 환율 ';
+    var hana = live && fxIsHana();
+    if (els.rateChipLabel) els.rateChipLabel.textContent = live ? (hana ? '하나은행 환율' : '실시간 환율') : '현재 환율';
+    var kind = live ? (hana ? ' 하나은행 환율 ' : ' 실시간 환율 ') : ' 현재 환율 ';
     els.rateChip.setAttribute('aria-label', cur.name + kind + text + ' · 환율 수정');
     els.rateChip.setAttribute('title', cur.name + kind + text + ' · 탭하여 수정');
   }
@@ -2200,6 +2205,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var rate = Number(cfg && cfg.rate);
     return live > 0 && Number.isFinite(rate) && Math.abs(rate - live) < 0.005;
   }
+  function fxIsHana() {
+    return fxLive.source === FX_HANA_SOURCE;
+  }
+  function fxLiveLabel() {
+    return fxIsHana() ? '하나은행 환율' : '실시간 환율';
+  }
   function fxRateErrorText(err) {
     if (!err) return '알 수 없는 오류';
     if (err.name === 'AbortError') return '시간 초과';
@@ -2214,6 +2225,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       if (!raw) return;
       var c = JSON.parse(raw);
       if (!c || typeof c !== 'object') return;
+      if (Number(c.v) !== FX_CACHE_VERSION) { ssRemove(FX_CACHE_KEY); return; }
       var at = Number(c.at), usd = Number(c.usd), jpy = Number(c.jpy);
       if (!(at > 0) || !(usd > 0) || !(jpy > 0)) return;
       fxLive.at = at; fxLive.usd = rnd(usd, 2); fxLive.jpy = rnd(jpy, 2);
@@ -2224,7 +2236,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function saveFxCache() {
     try {
-      ssSet(FX_CACHE_KEY, JSON.stringify({ at: fxLive.at, usd: fxLive.usd, jpy: fxLive.jpy, source: fxLive.source, sourceName: fxLive.sourceName, date: fxLive.date }));
+      ssSet(FX_CACHE_KEY, JSON.stringify({ v: FX_CACHE_VERSION, at: fxLive.at, usd: fxLive.usd, jpy: fxLive.jpy, source: fxLive.source, sourceName: fxLive.sourceName, date: fxLive.date }));
     } catch (e) {}
   }
   function fxCacheFresh() {
@@ -2242,7 +2254,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!(jpy >= 300 && jpy <= 3000)) return null;
     return { usd: usd, jpy: jpy, date: item.date(data) };
   }
-  function fetchFxJson(item) {
+  function fetchFxUrl(url) {
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = null;
     var opts = { method: 'GET', cache: 'no-store', redirect: 'follow' };
@@ -2250,7 +2262,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       opts.signal = controller.signal;
       timer = setTimeout(function () { try { controller.abort(); } catch (e) {} }, FX_FETCH_TIMEOUT);
     }
-    return fetch(item.url, opts).then(function (res) {
+    return fetch(url, opts).then(function (res) {
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
       return res.json();
     }).then(function (data) {
@@ -2261,7 +2273,32 @@ function renderDoneTab_(book, cur, dones, stamp) {
       throw err;
     });
   }
-  function fetchLiveRates() {
+  function fetchFxJson(item) {
+    return fetchFxUrl(item.url);
+  }
+  /* 하나은행 고시환율 (네이버 금융 계산기 API, CORS 허용) — country[1].value 가 "1,334.50" 형태 */
+  function fxHanaUrl(code, unit, t) {
+    return FX_HANA_BASE + '&u3=' + code + '&u4=KRW&u8=down&u2=' + unit + '&_t=' + (t || Date.now());
+  }
+  function parseHanaValue(data) {
+    var v = data && data.country && data.country[1] ? data.country[1].value : null;
+    if (v == null) return NaN;
+    return parseFloat(String(v).replace(/,/g, '').trim());
+  }
+  function fetchHanaRates() {
+    var t = Date.now();
+    var usdUrl = fxHanaUrl('USD', 1, t);
+    var jpyUrl = fxHanaUrl('JPY', 100, t + 1);
+    return Promise.all([fetchFxUrl(usdUrl), fetchFxUrl(jpyUrl)]).then(function (list) {
+      var usdRate = parseHanaValue(list[0]);
+      var jpyRate = parseHanaValue(list[1]);
+      if (!(usdRate > 500 && usdRate < 3000)) throw new Error('하나은행 USD 환율 형식 오류');
+      if (!(jpyRate > 300 && jpyRate < 2500)) throw new Error('하나은행 JPY 환율 형식 오류');
+      var usd = rnd(usdRate, 2), jpy = rnd(jpyRate, 2);
+      return { USD: usd, JPY: jpy, usd: usd, jpy: jpy, source: FX_HANA_SOURCE, sourceName: FX_HANA_SOURCE, date: '' };
+    });
+  }
+  function fetchFallbackRates() {
     var i = 0;
     var lastErr = null;
     function next() {
@@ -2274,6 +2311,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
       }).catch(function (err) { lastErr = err; return next(); });
     }
     return next();
+  }
+  function fetchLiveRates() {
+    return fetchHanaRates().catch(function () { return fetchFallbackRates(); });
   }
   // 실시간 환율을 cfg.rate에 조용히 반영합니다. lsSetRaw만 사용하므로 Google Sheets doPost(scheduleSyncPush)를 부르지 않습니다.
   function applyLiveRates() {
@@ -2290,13 +2330,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
     return changed;
   }
   function liveRateNoteText() {
-    if (fxLive.loading) return '실시간 환율을 불러오는 중…';
+    if (fxLive.loading) return '하나은행 환율을 불러오는 중…';
     if (fxLive.usd > 0 && fxLive.jpy > 0) {
       var when = fxLive.at ? fmtClock(new Date(fxLive.at)) + ' 갱신' : '';
+      if (fxIsHana()) return '하나은행 환율 · ' + (when ? when + ' · ' : '') + '3분 이내에는 저장된 값을 재사용합니다.';
       return '실시간 환율 · ' + (fxLive.sourceName || fxLive.source || '시장 환율') + (when ? ' · ' + when : '') + ' — 3분 이내에는 저장된 값을 재사용합니다.';
     }
-    if (fxLive.error) return '실시간 환율을 불러오지 못했어요 (' + fxLive.error + ') · 저장된 환율을 사용합니다.';
-    return '실시간 시장 환율을 자동으로 불러옵니다.';
+    if (fxLive.error) return '환율을 불러오지 못했어요 (' + fxLive.error + ') · 저장된 환율을 사용합니다.';
+    return '하나은행 고시환율을 먼저 불러오고, 실패하면 시장 환율 API로 대체합니다.';
   }
   function updateLiveRateUi() {
     if (els.rateRefreshBtn) {
@@ -2346,7 +2387,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       render();
       if (state.sheet && state.sheet.kind === 'settings') updateSheetPreview();
       updateLiveRateUi();
-      if (manual) toast('실시간 환율을 불러왔어요 · ' + rateChipValueText(CUR[state.cur], loadCfg(state.cur)));
+      if (manual) toast(fxLiveLabel() + '을 불러왔어요 · ' + rateChipValueText(CUR[state.cur], loadCfg(state.cur)));
       return true;
     }).catch(function (err) {
       if (seq !== fxLive.seq) return false;
@@ -2354,7 +2395,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       fxLive.error = fxRateErrorText(err);
       updateLiveRateUi();
       renderRateChip(CUR[state.cur], loadCfg(state.cur));
-      if (manual) toast('실시간 환율을 불러오지 못했어요 · 저장된 환율을 사용합니다');
+      if (manual) toast('환율을 불러오지 못했어요 · 저장된 환율을 사용합니다');
       return false;
     });
   }
@@ -2770,14 +2811,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
       '</div>' +
       '<div class="live-rate-row">' +
         '<span class="form-note" id="setLiveNote">' + esc(liveRateNoteText()) + '</span>' +
-        '<button type="button" class="chip" data-action="fx-refresh">실시간 환율 불러오기</button>' +
+        '<button type="button" class="chip" data-action="fx-refresh">하나은행 환율 불러오기</button>' +
       '</div>' +
       '<div class="chip-row">' +
         '<button type="button" class="chip' + (cfg.spread === 0 && cfg.waiver === 100 ? ' active' : '') + '" data-action="preset-zero">스프레드 0% · 우대 100%</button>' +
         '<button type="button" class="chip' + (cfg.spread === 1 && cfg.waiver === 95 ? ' active' : '') + '" data-action="preset-kiwoom">스프레드 1% · 우대 95%</button>' +
       '</div>' +
       '<div class="preview" id="setPreview"></div>' +
-      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다. 현재 환율은 페이지를 열거나 통화를 바꿀 때 실시간 시장 환율로 자동 갱신되며(3분 이내 캐시 재사용), 여기서 직접 수정한 값이 저장된 뒤에는 다음 자동 갱신 전까지 그 값으로 계산합니다.</p>' +
+      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다. 현재 환율은 페이지를 열거나 통화를 바꿀 때 하나은행 고시환율로 자동 갱신되며(하나은행 조회 실패 시 시장 환율 API로 대체, 3분 이내 캐시 재사용), 여기서 직접 수정한 값이 저장된 뒤에는 다음 자동 갱신 전까지 그 값으로 계산합니다.</p>' +
       '<div class="sync-section">' +
         '<div class="section-label" style="margin-top:0;">구글 시트 동기화</div>' +
         '<div class="sync-status" id="syncStatusText" data-state="off"></div>' +
@@ -3636,9 +3677,15 @@ function renderDoneTab_(book, cur, dones, stamp) {
     updateLiveRateUi: updateLiveRateUi,
     liveRateNoteText: liveRateNoteText,
     parseFxPayload: parseFxPayload,
+    parseHanaValue: parseHanaValue,
+    fetchHanaRates: fetchHanaRates,
+    fetchFallbackRates: fetchFallbackRates,
+    fetchLiveRates: fetchLiveRates,
+    fxIsHana: fxIsHana,
     fxLive: fxLive,
     FX_APIS: FX_APIS,
     FX_CACHE_KEY: FX_CACHE_KEY,
+    FX_CACHE_VERSION: FX_CACHE_VERSION,
     FX_CACHE_TTL: FX_CACHE_TTL,
     closeSheet: closeSheet,
     switchCurrency: switchCurrency,
