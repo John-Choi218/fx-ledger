@@ -2270,7 +2270,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function copyAppsScriptCode() {
     var codeEl = $(SYNC_CODE_ID);
-    var code = codeEl ? String(codeEl.textContent || '') : '';
+    var code = codeEl ? String(codeEl.textContent || '').trim() : '';
     if (!code) { toast('Apps Script 코드를 찾을 수 없어요'); return; }
     copyToClipboard(code).then(function (done) {
       toast(done ? 'Apps Script 코드를 복사했어요' : '코드를 복사하지 못했어요');
