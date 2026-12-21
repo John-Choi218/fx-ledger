@@ -92,6 +92,29 @@
   .topbar { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .title-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .header-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .rate-chip {
+    appearance: none;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .rate-chip:active { transform: scale(.97); }
+  .rate-chip-k { font-size: 12px; font-weight: 600; color: var(--quiet); flex: none; }
+  .rate-chip-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rate-chip .glyph { width: 14px; height: 14px; color: var(--faint); flex: none; }
   .icon-btn.theme-btn { font-size: 19px; line-height: 1; }
   .page-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
   .tabs {
@@ -603,7 +626,14 @@
         </button>
       </div>
     </div>
-    <button type="button" class="sync-chip" id="syncChip" data-state="off" hidden aria-label="구글 시트 동기화 상태 · 설정 열기"></button>
+    <div class="header-chips">
+      <button type="button" class="sync-chip" id="syncChip" data-state="off" hidden aria-label="구글 시트 동기화 상태 · 설정 열기"></button>
+      <button type="button" class="rate-chip" id="rateChip" aria-label="현재 환율 · 탭하여 환율 수정">
+        <span class="rate-chip-k">현재 환율</span>
+        <span class="rate-chip-v" id="rateChipValue">1달러 1,333원</span>
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+      </button>
+    </div>
     <div class="tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
       <button type="button" class="tab-btn" id="curJpy" role="tab" aria-selected="false">엔화 (JPY 100엔)</button>
@@ -1677,7 +1707,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var els = {
     curUsd: $('curUsd'), curJpy: $('curJpy'),
     tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
-    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'),
+    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipValue: $('rateChipValue'),
     paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
     heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
@@ -1804,6 +1834,17 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
 
   /* ---------- render: main screen ---------- */
+  function rateChipValueText(cur, cfg) {
+    var v = Number(cfg && cfg.rate);
+    return cur.basis + ' ' + (Number.isFinite(v) && v > 0 ? fmtNum(v, 2) + '원' : '—');
+  }
+  function renderRateChip(cur, cfg) {
+    if (!els.rateChip) return;
+    var text = rateChipValueText(cur, cfg);
+    if (els.rateChipValue) els.rateChipValue.textContent = text;
+    els.rateChip.setAttribute('aria-label', cur.name + ' 현재 환율 ' + text + ' · 환율 수정');
+    els.rateChip.setAttribute('title', cur.name + ' 현재 환율 ' + text + ' · 탭하여 수정');
+  }
   function renderTabs() {
     var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
     pairs.forEach(function (p) {
@@ -1836,6 +1877,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var cur = CUR[state.cur], cfg = s.cfg, st = calcStats(s);
     els.heroTitle.textContent = cur.name + ' 투자 현황';
     els.heroSub.textContent = cur.short + ' · 현재 환율 ' + fmtRate(cfg.rate) + ' · 평가 환율 ' + fmtRate(st.evalRate);
+    renderRateChip(cur, cfg);
     if (!(st.totalFx > 0)) {
       els.heroBig.textContent = '—';
       els.heroBigUnit.textContent = '';
@@ -2683,6 +2725,17 @@ function renderDoneTab_(book, cur, dones, stamp) {
     showSheet();
   }
 
+  function openRateSettings() {
+    openSheet('settings');
+    var input = $('setRate');
+    if (input) {
+      try {
+        input.focus();
+        if (input.select) input.select();
+      } catch (e) {}
+    }
+  }
+
   function submitAddBuy() {
     var d = state.sheet;
     var res = addBuy({ cur: state.cur, rate: d.rate, amount: d.amount, amountUnit: d.amountUnit, date: d.date, memo: d.memo });
@@ -2973,6 +3026,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   els.tabDone.addEventListener('click', function () { switchTab('done'); });
   els.settingsBtn.addEventListener('click', function () { openSheet('settings'); });
   if (els.syncChip) els.syncChip.addEventListener('click', function () { openSheet('settings'); });
+  if (els.rateChip) els.rateChip.addEventListener('click', openRateSettings);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (!sync.url || sync.pushing || sync.timer || sync.dirty || state.sheet) return;
@@ -3066,6 +3120,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     populateInputs: function () { populateInputs(snap(state.cur)); },
     render: render,
     openSheet: openSheet,
+    openRateSettings: openRateSettings,
+    renderRateChip: function () { renderRateChip(CUR[state.cur], loadCfg(state.cur)); },
     closeSheet: closeSheet,
     switchCurrency: switchCurrency,
     switchTab: switchTab,
