@@ -3,11 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <title>달러·엔화 투자 장부</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
 <style>
   :root {
+    color-scheme: dark;
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgb(255 255 255 / .07);
+    --text: #F4F5F7;
+    --quiet: #B6BAC4;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --up: #F87171;
+    --down: #60A5FA;
+    --ok-text: #4ADE80;
+    --ok-bg: rgb(74 222 128 / .14);
+    --warn-text: #FBBF24;
+    --danger-text: #FCA5A5;
+    --danger: #DC2626;
+    --danger-on: #FFFFFF;
+    --short-text: #FBBF24;
+    --short-bg: rgb(251 191 36 / .14);
+    --stock-text: #4ADE80;
+    --stock-bg: rgb(74 222 128 / .14);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
     --ground: #F6F7F9;
     --card: #FFFFFF;
     --fill: #F3F4F6;
@@ -28,30 +52,6 @@
     --short-bg: #FDF0DD;
     --stock-text: #15803D;
     --stock-bg: #E7F6EC;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ground: #101114;
-      --card: #1B1D22;
-      --fill: rgb(255 255 255 / .07);
-      --text: #F4F5F7;
-      --quiet: #B6BAC4;
-      --faint: #7E8490;
-      --key: #F4F5F7;
-      --on-key: #111214;
-      --up: #F87171;
-      --down: #60A5FA;
-      --ok-text: #4ADE80;
-      --ok-bg: rgb(74 222 128 / .14);
-      --warn-text: #FBBF24;
-      --danger-text: #FCA5A5;
-      --danger: #DC2626;
-      --danger-on: #FFFFFF;
-      --short-text: #FBBF24;
-      --short-bg: rgb(251 191 36 / .14);
-      --stock-text: #4ADE80;
-      --stock-bg: rgb(74 222 128 / .14);
-    }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -91,6 +91,8 @@
   /* top bar */
   .topbar { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .title-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .icon-btn.theme-btn { font-size: 19px; line-height: 1; }
   .page-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
   .tabs {
     display: flex;
@@ -539,9 +541,12 @@
   <header class="topbar">
     <div class="title-row">
       <h1 class="page-title">달러·엔화 투자 장부</h1>
-      <button type="button" class="icon-btn" id="settingsBtn" aria-label="환율·시드 설정">
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-settings"></use></svg>
-      </button>
+      <div class="title-actions">
+        <button type="button" class="icon-btn theme-btn" id="themeBtn" aria-label="라이트 모드로 전환" title="라이트 모드로 전환">☀️</button>
+        <button type="button" class="icon-btn" id="settingsBtn" aria-label="환율·시드 설정">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-settings"></use></svg>
+        </button>
+      </div>
     </div>
     <div class="tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
@@ -749,12 +754,27 @@
   var CUR_SESSION_KEY = 'fx7_cur';
   var TAB_SESSION_KEY = 'fx7_tab';
   var GUIDE_SESSION_KEY = 'fx7_guide_open';
+  var THEME_KEY = 'fx7_theme';
 
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
   function lsRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, String(v)); } catch (e) {} }
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+  function applyTheme(theme) {
+    var t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    if (els && els.themeBtn) {
+      els.themeBtn.textContent = t === 'light' ? '🌙' : '☀️';
+      var label = t === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환';
+      els.themeBtn.setAttribute('aria-label', label);
+      els.themeBtn.setAttribute('title', label);
+    }
+  }
 
   function listKeys(prefix) {
     var out = [];
@@ -1217,7 +1237,7 @@
   var els = {
     curUsd: $('curUsd'), curJpy: $('curJpy'),
     tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
-    settingsBtn: $('settingsBtn'),
+    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'),
     paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
     heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
@@ -1237,6 +1257,8 @@
     sheetBackdrop: $('sheetBackdrop'), sheet: $('sheet'), sheetContent: $('sheetContent'),
     toast: $('toast')
   };
+
+  applyTheme(lsGet(THEME_KEY) === 'light' ? 'light' : 'dark');
 
   /* ---------- formatting helpers for UI ---------- */
   function adjDelta(shortTotal) {
@@ -2139,6 +2161,11 @@
   els.tabActive.addEventListener('click', function () { switchTab('active'); });
   els.tabDone.addEventListener('click', function () { switchTab('done'); });
   els.settingsBtn.addEventListener('click', function () { openSheet('settings'); });
+  els.themeBtn.addEventListener('click', function () {
+    var next = currentTheme() === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    lsSet(THEME_KEY, next);
+  });
   els.addBuyBtn.addEventListener('click', function () { openSheet('addBuy'); });
   els.guideToggle.addEventListener('click', function () {
     state.guideOpen = !state.guideOpen;
