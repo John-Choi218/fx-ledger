@@ -115,6 +115,18 @@
   .rate-chip-k { font-size: 12px; font-weight: 600; color: var(--quiet); flex: none; }
   .rate-chip-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .rate-chip .glyph { width: 14px; height: 14px; color: var(--faint); flex: none; }
+  .rate-chip.is-live .rate-chip-k { color: var(--ok-text); }
+  .rate-chip.is-live .rate-chip-k::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 999px; background: var(--ok-text); flex: none; }
+  .rate-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .rate-refresh { color: var(--quiet); }
+  .rate-refresh .glyph { width: 16px; height: 16px; }
+  .rate-refresh.is-loading { opacity: .7; cursor: default; }
+  .rate-refresh.is-loading .glyph { animation: rate-spin 800ms linear infinite; }
+  @keyframes rate-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rate-refresh.is-loading .glyph { animation: none; } }
+  .live-rate-row { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .live-rate-row .form-note { margin: 0; flex: 1 1 180px; }
+  .live-rate-row .chip { flex: none; }
   .icon-btn.theme-btn { font-size: 19px; line-height: 1; }
   .page-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
   .tabs {
@@ -628,11 +640,16 @@
     </div>
     <div class="header-chips">
       <button type="button" class="sync-chip" id="syncChip" data-state="off" hidden aria-label="구글 시트 동기화 상태 · 설정 열기"></button>
-      <button type="button" class="rate-chip" id="rateChip" aria-label="현재 환율 · 탭하여 환율 수정">
-        <span class="rate-chip-k">현재 환율</span>
-        <span class="rate-chip-v" id="rateChipValue">1달러 1,333원</span>
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
-      </button>
+      <div class="rate-group">
+        <button type="button" class="rate-chip" id="rateChip" aria-label="현재 환율 · 탭하여 환율 수정" data-live="0">
+          <span class="rate-chip-k" id="rateChipLabel">현재 환율</span>
+          <span class="rate-chip-v" id="rateChipValue">1달러 1,333원</span>
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="icon-btn rate-refresh" id="rateRefreshBtn" aria-label="실시간 환율 새로고침" title="실시간 환율 새로고침">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>
+        </button>
+      </div>
     </div>
     <div class="tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
@@ -1704,10 +1721,45 @@ function renderDoneTab_(book, cur, dones, stamp) {
   };
   var sync = { url: '', kind: 'off', detail: '', lastAt: null, timer: null, pushing: false, pending: false, dirty: false, pullSeq: 0 };
 
+  /* 실시간 시장 환율 (CORS 지원 API 3곳 순차 시도: 1순위 fxratesapi → 2순위 open.er-api → 3순위 jsDelivr currency-api) */
+  var FX_CACHE_KEY = 'fx7rt_cache';
+  var FX_CACHE_TTL = 3 * 60 * 1000;
+  var FX_FETCH_TIMEOUT = 7000;
+  var FX_APIS = [
+    {
+      id: 'fxratesapi', name: 'fxratesapi.com',
+      url: 'https://api.fxratesapi.com/latest?base=USD&currencies=KRW,JPY',
+      parse: function (d) {
+        if (!d || d.success === false || !d.rates) return null;
+        return { krw: Number(d.rates.KRW), jpyPerUsd: Number(d.rates.JPY) };
+      },
+      date: function (d) { return d && d.date ? String(d.date) : ''; }
+    },
+    {
+      id: 'er-api', name: 'open.er-api.com',
+      url: 'https://open.er-api.com/v6/latest/USD',
+      parse: function (d) {
+        if (!d || d.result !== 'success' || !d.rates) return null;
+        return { krw: Number(d.rates.KRW), jpyPerUsd: Number(d.rates.JPY) };
+      },
+      date: function (d) { return d && d.time_last_update_utc ? String(d.time_last_update_utc) : ''; }
+    },
+    {
+      id: 'fawazahmed0', name: 'currency-api (jsDelivr)',
+      url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+      parse: function (d) {
+        if (!d || !d.usd) return null;
+        return { krw: Number(d.usd.krw), jpyPerUsd: Number(d.usd.jpy) };
+      },
+      date: function (d) { return d && d.date ? String(d.date) : ''; }
+    }
+  ];
+  var fxLive = { at: 0, usd: 0, jpy: 0, source: '', sourceName: '', date: '', loading: false, error: '', seq: 0 };
+
   var els = {
     curUsd: $('curUsd'), curJpy: $('curJpy'),
     tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
-    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipValue: $('rateChipValue'),
+    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipLabel: $('rateChipLabel'), rateChipValue: $('rateChipValue'), rateRefreshBtn: $('rateRefreshBtn'),
     paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
     heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
@@ -1842,8 +1894,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!els.rateChip) return;
     var text = rateChipValueText(cur, cfg);
     if (els.rateChipValue) els.rateChipValue.textContent = text;
-    els.rateChip.setAttribute('aria-label', cur.name + ' 현재 환율 ' + text + ' · 환율 수정');
-    els.rateChip.setAttribute('title', cur.name + ' 현재 환율 ' + text + ' · 탭하여 수정');
+    var live = isLiveRateApplied(cur.code, cfg);
+    els.rateChip.classList.toggle('is-live', live);
+    els.rateChip.setAttribute('data-live', live ? '1' : '0');
+    if (els.rateChipLabel) els.rateChipLabel.textContent = live ? '실시간 환율' : '현재 환율';
+    var kind = live ? ' 실시간 환율 ' : ' 현재 환율 ';
+    els.rateChip.setAttribute('aria-label', cur.name + kind + text + ' · 환율 수정');
+    els.rateChip.setAttribute('title', cur.name + kind + text + ' · 탭하여 수정');
   }
   function renderTabs() {
     var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
@@ -1972,6 +2029,175 @@ function renderDoneTab_(book, cur, dones, stamp) {
     toastTimer = setTimeout(function () { toastTimer = null; els.toast.classList.remove('show'); }, 2200);
   }
 
+  /* ---------- live fx rates ---------- */
+  function liveRateFor(code) {
+    var v = code === 'usd' ? fxLive.usd : code === 'jpy' ? fxLive.jpy : 0;
+    return v > 0 ? v : 0;
+  }
+  function isLiveRateApplied(code, cfg) {
+    var live = liveRateFor(code);
+    var rate = Number(cfg && cfg.rate);
+    return live > 0 && Number.isFinite(rate) && Math.abs(rate - live) < 0.005;
+  }
+  function fxRateErrorText(err) {
+    if (!err) return '알 수 없는 오류';
+    if (err.name === 'AbortError') return '시간 초과';
+    var msg = String(err.message || err);
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg)) return '네트워크 오류';
+    if (/모든 환율 API/.test(msg)) return '네트워크 오류';
+    return msg;
+  }
+  function loadFxCache() {
+    try {
+      var raw = ssGet(FX_CACHE_KEY);
+      if (!raw) return;
+      var c = JSON.parse(raw);
+      if (!c || typeof c !== 'object') return;
+      var at = Number(c.at), usd = Number(c.usd), jpy = Number(c.jpy);
+      if (!(at > 0) || !(usd > 0) || !(jpy > 0)) return;
+      fxLive.at = at; fxLive.usd = rnd(usd, 2); fxLive.jpy = rnd(jpy, 2);
+      fxLive.source = typeof c.source === 'string' ? c.source : '';
+      fxLive.sourceName = typeof c.sourceName === 'string' ? c.sourceName : '';
+      fxLive.date = typeof c.date === 'string' ? c.date : '';
+    } catch (e) {}
+  }
+  function saveFxCache() {
+    try {
+      ssSet(FX_CACHE_KEY, JSON.stringify({ at: fxLive.at, usd: fxLive.usd, jpy: fxLive.jpy, source: fxLive.source, sourceName: fxLive.sourceName, date: fxLive.date }));
+    } catch (e) {}
+  }
+  function fxCacheFresh() {
+    return fxLive.at > 0 && fxLive.usd > 0 && fxLive.jpy > 0 && (Date.now() - fxLive.at) < FX_CACHE_TTL;
+  }
+  // 응답에서 USD/KRW(1달러당 원)와 100JPY/KRW((KRW / JPY) × 100, 소수 둘째 자리)를 계산하고 비정상 값을 거릅니다.
+  function parseFxPayload(item, data) {
+    var raw = item.parse(data);
+    if (!raw) return null;
+    var krw = Number(raw.krw), jpyPerUsd = Number(raw.jpyPerUsd);
+    if (!(krw > 0) || !(jpyPerUsd > 0)) return null;
+    var usd = rnd(krw, 2);
+    var jpy = rnd(krw / jpyPerUsd * 100, 2);
+    if (!(usd >= 500 && usd <= 5000)) return null;
+    if (!(jpy >= 300 && jpy <= 3000)) return null;
+    return { usd: usd, jpy: jpy, date: item.date(data) };
+  }
+  function fetchFxJson(item) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: 'GET', cache: 'no-store', redirect: 'follow' };
+    if (controller) {
+      opts.signal = controller.signal;
+      timer = setTimeout(function () { try { controller.abort(); } catch (e) {} }, FX_FETCH_TIMEOUT);
+    }
+    return fetch(item.url, opts).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+      return res.json();
+    }).then(function (data) {
+      if (timer) clearTimeout(timer);
+      return data;
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+  function fetchLiveRates() {
+    var i = 0;
+    var lastErr = null;
+    function next() {
+      if (i >= FX_APIS.length) return Promise.reject(lastErr || new Error('모든 환율 API 응답 실패'));
+      var item = FX_APIS[i++];
+      return fetchFxJson(item).then(function (data) {
+        var parsed = parseFxPayload(item, data);
+        if (!parsed) throw new Error('응답 형식 오류');
+        return { usd: parsed.usd, jpy: parsed.jpy, date: parsed.date, source: item.id, sourceName: item.name };
+      }).catch(function (err) { lastErr = err; return next(); });
+    }
+    return next();
+  }
+  // 실시간 환율을 cfg.rate에 조용히 반영합니다. lsSetRaw만 사용하므로 Google Sheets doPost(scheduleSyncPush)를 부르지 않습니다.
+  function applyLiveRates() {
+    var changed = false;
+    [['usd', fxLive.usd], ['jpy', fxLive.jpy]].forEach(function (pair) {
+      var code = pair[0], rate = Number(pair[1]);
+      if (!(rate > 0)) return;
+      var cfg = loadCfg(code);
+      if (Math.abs(Number(cfg.rate) - rate) < 0.005) return;
+      cfg.rate = rate;
+      lsSetRaw(CFG_KEY(code), JSON.stringify(cfg));
+      changed = true;
+    });
+    return changed;
+  }
+  function liveRateNoteText() {
+    if (fxLive.loading) return '실시간 환율을 불러오는 중…';
+    if (fxLive.usd > 0 && fxLive.jpy > 0) {
+      var when = fxLive.at ? fmtClock(new Date(fxLive.at)) + ' 갱신' : '';
+      return '실시간 환율 · ' + (fxLive.sourceName || fxLive.source || '시장 환율') + (when ? ' · ' + when : '') + ' — 3분 이내에는 저장된 값을 재사용합니다.';
+    }
+    if (fxLive.error) return '실시간 환율을 불러오지 못했어요 (' + fxLive.error + ') · 저장된 환율을 사용합니다.';
+    return '실시간 시장 환율을 자동으로 불러옵니다.';
+  }
+  function updateLiveRateUi() {
+    if (els.rateRefreshBtn) {
+      els.rateRefreshBtn.classList.toggle('is-loading', !!fxLive.loading);
+      els.rateRefreshBtn.disabled = !!fxLive.loading;
+      els.rateRefreshBtn.setAttribute('aria-busy', fxLive.loading ? 'true' : 'false');
+      var lbl = fxLive.loading ? '실시간 환율 불러오는 중' : '실시간 환율 새로고침';
+      els.rateRefreshBtn.setAttribute('aria-label', lbl);
+      els.rateRefreshBtn.setAttribute('title', lbl);
+    }
+    var note = $('setLiveNote');
+    if (note) note.textContent = liveRateNoteText();
+  }
+  function refreshFxRates(opts) {
+    opts = opts || {};
+    var manual = !!opts.manual;
+    var force = manual || !!opts.force;
+    if (!force && fxCacheFresh()) {
+      applyLiveRates();
+      render();
+      updateLiveRateUi();
+      return Promise.resolve(true);
+    }
+    if (typeof fetch !== 'function') {
+      fxLive.error = '이 브라우저에서는 불러올 수 없어요';
+      updateLiveRateUi();
+      return Promise.resolve(false);
+    }
+    if (fxLive.loading) return Promise.resolve(false);
+    fxLive.loading = true;
+    fxLive.error = '';
+    var seq = ++fxLive.seq;
+    updateLiveRateUi();
+    renderRateChip(CUR[state.cur], loadCfg(state.cur));
+    return fetchLiveRates().then(function (res) {
+      if (seq !== fxLive.seq) return false;
+      fxLive.loading = false;
+      fxLive.at = Date.now();
+      fxLive.usd = res.usd;
+      fxLive.jpy = res.jpy;
+      fxLive.source = res.source;
+      fxLive.sourceName = res.sourceName;
+      fxLive.date = res.date || '';
+      fxLive.error = '';
+      saveFxCache();
+      applyLiveRates();
+      render();
+      if (state.sheet && state.sheet.kind === 'settings') updateSheetPreview();
+      updateLiveRateUi();
+      if (manual) toast('실시간 환율을 불러왔어요 · ' + rateChipValueText(CUR[state.cur], loadCfg(state.cur)));
+      return true;
+    }).catch(function (err) {
+      if (seq !== fxLive.seq) return false;
+      fxLive.loading = false;
+      fxLive.error = fxRateErrorText(err);
+      updateLiveRateUi();
+      renderRateChip(CUR[state.cur], loadCfg(state.cur));
+      if (manual) toast('실시간 환율을 불러오지 못했어요 · 저장된 환율을 사용합니다');
+      return false;
+    });
+  }
+
   /* ---------- google sheets sync ---------- */
   function normalizeSyncUrl(raw) {
     var s = String(raw == null ? '' : raw).trim();
@@ -2019,6 +2245,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
       if (lsGet(k) !== incoming[k]) { lsSetRaw(k, incoming[k]); changed = true; }
     });
     applyTheme(lsGet(THEME_KEY) === 'light' ? 'light' : 'dark');
+    // 시트에서 예전 환율을 다시 불러와도, 이 기기에 실시간 환율이 있으면 그것을 유지합니다.
+    applyLiveRates();
     populateInputs(snap(state.cur));
     render();
     if (state.sheet) renderSheet();
@@ -2379,12 +2607,16 @@ function renderDoneTab_(book, cur, dones, stamp) {
         inp('setSpread', [String(cfg.spread), '환전 스프레드 (%)'], 1) +
         inp('setWaiver', [String(cfg.waiver), '환전 수수료 우대율 (%)'], 1) +
       '</div>' +
+      '<div class="live-rate-row">' +
+        '<span class="form-note" id="setLiveNote">' + esc(liveRateNoteText()) + '</span>' +
+        '<button type="button" class="chip" data-action="fx-refresh">실시간 환율 불러오기</button>' +
+      '</div>' +
       '<div class="chip-row">' +
         '<button type="button" class="chip' + (cfg.spread === 0 && cfg.waiver === 100 ? ' active' : '') + '" data-action="preset-zero">스프레드 0% · 우대 100%</button>' +
         '<button type="button" class="chip' + (cfg.spread === 1 && cfg.waiver === 95 ? ' active' : '') + '" data-action="preset-kiwoom">스프레드 1% · 우대 95%</button>' +
       '</div>' +
       '<div class="preview" id="setPreview"></div>' +
-      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다.</p>' +
+      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다. 현재 환율은 페이지를 열거나 통화를 바꿀 때 실시간 시장 환율로 자동 갱신되며(3분 이내 캐시 재사용), 여기서 직접 수정한 값이 저장된 뒤에는 다음 자동 갱신 전까지 그 값으로 계산합니다.</p>' +
       '<div class="sync-section">' +
         '<div class="section-label" style="margin-top:0;">구글 시트 동기화</div>' +
         '<div class="sync-status" id="syncStatusText" data-state="off"></div>' +
@@ -2605,6 +2837,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     els.sheet.scrollTop = 0;
     updateSheetPreview();
     updateSyncUi();
+    updateLiveRateUi();
   }
 
   function showSheetError(id, msg) {
@@ -2830,6 +3063,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       render();
       return;
     }
+    if (act === 'fx-refresh') { refreshFxRates({ manual: true, force: true }); return; }
     if (act === 'sync-connect') { connectSyncFromSheet(); return; }
     if (act === 'sync-push') { pushSyncNow(true); return; }
     if (act === 'sync-copy-link') { copySyncLink(); return; }
@@ -2948,6 +3182,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     closeSheet(true);
     populateInputs(snap(code));
     render();
+    refreshFxRates({});
   }
   function switchTab(tab) {
     if (tab !== 'status' && tab !== 'active' && tab !== 'done') return;
@@ -3027,12 +3262,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
   els.settingsBtn.addEventListener('click', function () { openSheet('settings'); });
   if (els.syncChip) els.syncChip.addEventListener('click', function () { openSheet('settings'); });
   if (els.rateChip) els.rateChip.addEventListener('click', openRateSettings);
+  if (els.rateRefreshBtn) els.rateRefreshBtn.addEventListener('click', function () { refreshFxRates({ manual: true, force: true }); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (!sync.url || sync.pushing || sync.timer || sync.dirty || state.sheet) return;
     var ae = document.activeElement;
     if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
     pullSync(false);
+    refreshFxRates({});
   });
   els.themeBtn.addEventListener('click', function () {
     var next = currentTheme() === 'light' ? 'dark' : 'light';
@@ -3094,11 +3331,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (form && form.id) handleSheetSubmit(form.id);
   });
 
-  /* ---------- boot (no writes to localStorage on load) ---------- */
+  /* ---------- boot (자동 환율 반영은 lsSetRaw만 사용 — 시트 저장을 부르지 않음) ---------- */
   consumeSyncLink();
+  loadFxCache();
+  if (fxLive.usd > 0 || fxLive.jpy > 0) applyLiveRates();
   populateInputs(snap(state.cur));
   render();
   initSync();
+  refreshFxRates({});
 
   /* test hook (harmless in the app) */
   window.__fx7 = {
@@ -3122,6 +3362,16 @@ function renderDoneTab_(book, cur, dones, stamp) {
     openSheet: openSheet,
     openRateSettings: openRateSettings,
     renderRateChip: function () { renderRateChip(CUR[state.cur], loadCfg(state.cur)); },
+    refreshFxRates: refreshFxRates,
+    applyLiveRates: applyLiveRates,
+    loadFxCache: loadFxCache,
+    updateLiveRateUi: updateLiveRateUi,
+    liveRateNoteText: liveRateNoteText,
+    parseFxPayload: parseFxPayload,
+    fxLive: fxLive,
+    FX_APIS: FX_APIS,
+    FX_CACHE_KEY: FX_CACHE_KEY,
+    FX_CACHE_TTL: FX_CACHE_TTL,
     closeSheet: closeSheet,
     switchCurrency: switchCurrency,
     switchTab: switchTab,

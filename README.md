@@ -7,6 +7,12 @@ Pickle 미니앱 `달러·엔화 투자 장부`(`mini-apps/fx-ledger/index.html`
 - **구성**: `index.html` 하나의 정적 페이지 + `currency-exchange.png` 아이콘 + `apps-script.gs`(구글 시트 동기화용 백엔드 코드) — 빌드 없음
 - **데이터 저장**: 거래·설정은 각 브라우저의 `localStorage`에 통화별 키(`fx7_usd_*`, `fx7_jpy_*`)로 저장됩니다. 여기에 더해 구글 Apps Script 웹 앱 URL을 연결하면 모든 변경이 구글 시트로 자동 동기화되어 다른 기기에서도 같은 내용을 볼 수 있습니다.
 
+## 실시간 환율 자동 조회
+
+- 페이지를 열 때와 통화를 바꿀 때 USD/KRW·100JPY/KRW 시장 환율을 비동기로 불러와 `cfg.rate`와 헤더 환율 칩(`#rateChip`), 평가 손익·수익률에 바로 반영합니다. 3분 이내에는 `sessionStorage` 캐시(`fx7rt_cache`)를 재사용하고, 헤더 환율 칩 오른쪽 ↻ 버튼(또는 ⚙ 설정의 **[실시간 환율 불러오기]**)을 누르면 캐시를 건너뛰고 즉시 다시 불러옵니다.
+- CORS(`Access-Control-Allow-Origin: *`)를 지원하는 API를 1순위 `api.fxratesapi.com` → 2순위 `open.er-api.com` → 3순위 `cdn.jsdelivr.net` `@fawazahmed0/currency-api` 순서로 시도합니다. 100엔/원은 `(KRW / JPY) × 100`을 소수 둘째 자리에서 반올림합니다.
+- 자동 갱신은 `localStorage`에 조용히(`lsSetRaw`) 저장해 Google Sheets `doPost`(동기화 저장)를 부르지 않습니다. 설정에서 환율을 직접 고치면 그 값이 우선하며, 다음 자동 갱신 전까지 그 값으로 계산합니다.
+
 ## 구글 시트 자동 동기화
 
 1. 구글 드라이브의 스프레드시트 **달러·엔화 투자 장부**를 엽니다.
@@ -20,6 +26,8 @@ Pickle 미니앱 `달러·엔화 투자 장부`(`mini-apps/fx-ledger/index.html`
 - 요청은 CORS preflight를 피하기 위해 `Content-Type: text/plain;charset=utf-8`인 단순 요청으로 보냅니다.
 
 ## 미니앱 원본과 다른 점
+
+- 헤더 현재 환율 칩에 실시간 환율 표시(초록 점 + `실시간 환율`)와 새로고침 버튼(↻)을 추가했습니다.
 
 - `<head>`에 Pretendard 웹폰트(jsDelivr CDN)를 추가했습니다.
 - 상단 요약 카드 배경 `_platform/backdrops/j6.jpg`를 다크 그라데이션(`linear-gradient(135deg, #121a2b 0%, #162642 100%)`)으로 대체했습니다.
