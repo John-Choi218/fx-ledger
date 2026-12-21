@@ -215,8 +215,42 @@
   /* stat blocks */
   .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stat { background: var(--fill); border-radius: 12px; padding: 12px; min-width: 0; }
+  .stat.span2 { grid-column: 1 / -1; }
   .stat-k { font-size: 12px; line-height: 1.35; color: var(--quiet); }
   .stat-v { font-size: 18px; font-weight: 700; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+  .stat-sub { font-size: 11.5px; line-height: 1.35; color: var(--quiet); margin-top: 2px; }
+  @media (min-width: 560px) {
+    .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stat.span2 { grid-column: auto; }
+  }
+
+  /* completed-trades date range filter */
+  .date-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    min-width: 0;
+  }
+  .date-range input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px;
+    font-size: 13px;
+    line-height: 44px;
+    text-align: center;
+  }
+  .date-range input[type="date"]::-webkit-date-and-time-value { text-align: center; }
+  .date-range input[type="date"]::-webkit-datetime-edit { padding: 0; }
+  .date-range input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; padding: 0; }
+  .date-range-sep { color: var(--quiet); font-size: 13px; font-weight: 600; line-height: 1; }
+  #doneRangeWarn { margin: -4px 2px 10px; }
+  @media (max-width: 359px) {
+    .date-range { gap: 4px; }
+    .date-range input[type="date"] { padding: 0 4px; font-size: 12px; }
+  }
 
   /* asset allocation */
   .alloc-list { display: flex; flex-direction: column; gap: 6px; }
@@ -707,6 +741,12 @@
           <h2 class="card-title">완료 현황</h2>
           <span class="quiet small" id="doneSub">완료 0건</span>
         </div>
+        <div class="date-range" role="group" aria-label="완료 조회 기간">
+          <input type="date" id="doneFrom" aria-label="완료 조회 시작일">
+          <span class="date-range-sep" aria-hidden="true">~</span>
+          <input type="date" id="doneTo" aria-label="완료 조회 종료일">
+        </div>
+        <p class="inline-warn" id="doneRangeWarn" hidden>시작일이 종료일보다 늦어요</p>
         <div class="stat-grid">
           <div class="stat">
             <div class="stat-k">확정 손익</div>
@@ -715,6 +755,11 @@
           <div class="stat">
             <div class="stat-k">확정 수익률</div>
             <div class="stat-v" id="donePct">—</div>
+          </div>
+          <div class="stat span2">
+            <div class="stat-k">연환산 수익률</div>
+            <div class="stat-v" id="doneAnnualPct">—</div>
+            <div class="stat-sub" id="doneAnnualSub">—</div>
           </div>
         </div>
       </section>
@@ -1333,6 +1378,59 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var p = function (n) { return String(n).padStart(2, '0'); };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
+  function parseYmdMs_(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  // 완료 현황 기본 조회 기간: 오늘까지 최근 1개월 (말일은 해당 월 마지막 날로 보정)
+  function defaultDoneRange(today) {
+    var to = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : todayStr();
+    var p = to.split('-');
+    var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+    var py = y, pm = m - 1;
+    if (pm < 1) { pm = 12; py -= 1; }
+    var lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+    var pd = Math.min(d, lastDay);
+    var p2 = function (n) { return String(n).padStart(2, '0'); };
+    return { from: py + '-' + p2(pm) + '-' + p2(pd), to: to };
+  }
+  // 완료 거래 중 sellDate가 [from, to] 안에 드는 것만 집계 + 단순 연환산 수익률
+  function doneRangeStats(dones, from, to) {
+    from = typeof from === 'string' ? from : '';
+    to = typeof to === 'string' ? to : '';
+    var invalid = !!(from && to && from > to);
+    var list = [];
+    Object.keys(dones || {}).forEach(function (id) {
+      var d = dones[id];
+      if (d && typeof d === 'object') list.push(d);
+    });
+    var items = invalid ? [] : list.filter(function (d) {
+      var sd = typeof d.sellDate === 'string' ? d.sellDate : '';
+      return (!from || sd >= from) && (!to || sd <= to);
+    });
+    var cost = 0, pnl = 0;
+    items.forEach(function (d) {
+      cost += Number(d.cost) || 0;
+      pnl += Number(d.pnl) || 0;
+    });
+    var pct = cost > 0 ? pnl / cost * 100 : 0;
+    var days = 0;
+    if (!invalid) {
+      var f = from, t = to;
+      if (!f || !t) {
+        var dates = items.map(function (d) { return typeof d.sellDate === 'string' ? d.sellDate : ''; })
+          .filter(function (sd) { return /^\d{4}-\d{2}-\d{2}$/.test(sd); }).sort();
+        if (!f) f = dates.length ? dates[0] : (t || '');
+        if (!t) t = dates.length ? dates[dates.length - 1] : (f || '');
+      }
+      var fMs = parseYmdMs_(f), tMs = parseYmdMs_(t);
+      days = (Number.isFinite(fMs) && Number.isFinite(tMs) && tMs >= fMs)
+        ? Math.max(1, Math.round((tMs - fMs) / 86400000) + 1) : 1;
+    }
+    var annualPct = (!invalid && cost > 0 && days > 0) ? pct * (365 / days) : 0;
+    return { valid: !invalid, count: items.length, cost: cost, pnl: pnl, pct: pct, days: days, annualPct: annualPct };
+  }
   function dateDot(s) {
     if (!s) return '—';
     return String(s).replace(/-/g, '.');
@@ -1713,7 +1811,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var c = code || state.cur;
     return { cur: c, cfg: loadCfg(c), actives: loadActives(c), dones: loadDones(c), alloc: loadAlloc(c) };
   }
-  function calcStats(s) {
+  function calcStats(s, doneFrom, doneTo) {
     var cur = CUR[s.cur], cfg = s.cfg;
     var totalFx = 0, totalCost = 0, stockFx = 0;
     Object.keys(s.actives).forEach(function (id) {
@@ -1727,20 +1825,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var evalValue = totalFx / cur.unit * evalRate;
     var pnl = totalFx > 0 ? evalValue - totalCost : 0;
     var pnlPct = totalCost > 0 ? pnl / totalCost * 100 : 0;
-    var doneCost = 0, donePnl = 0, doneCount = 0;
-    Object.keys(s.dones).forEach(function (id) {
-      var d = s.dones[id];
-      doneCost += Number(d.cost) || 0;
-      donePnl += Number(d.pnl) || 0;
-      doneCount += 1;
-    });
-    var donePct = doneCost > 0 ? donePnl / doneCost * 100 : 0;
+    var done = doneRangeStats(s.dones, doneFrom, doneTo);
     var unclassified = totalFx - stockFx - s.alloc.cash - s.alloc.wire;
     return {
       cur: s.cur, totalFx: totalFx, totalCost: totalCost, stockFx: stockFx, avgRate: avgRate,
       evalRate: evalRate, evalValue: evalValue, pnl: pnl, pnlPct: pnlPct,
       remaining: cfg.seed - totalCost,
-      doneCost: doneCost, donePnl: donePnl, donePct: donePct, doneCount: doneCount,
+      doneCost: done.cost, donePnl: done.pnl, donePct: done.pct, doneCount: done.count,
+      doneDays: done.days, doneAnnualPct: done.annualPct, doneValid: done.valid,
       cash: s.alloc.cash, wire: s.alloc.wire, unclassified: unclassified
     };
   }
@@ -1751,10 +1843,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var savedCur = ssGet(CUR_SESSION_KEY);
   var savedTab = ssGet(TAB_SESSION_KEY);
   var savedGuide = ssGet(GUIDE_SESSION_KEY);
+  var initDoneRange = defaultDoneRange();
   var state = {
     cur: (savedCur === 'usd' || savedCur === 'jpy') ? savedCur : 'usd',
     tab: (savedTab === 'status' || savedTab === 'active' || savedTab === 'done') ? savedTab : 'status',
     guideOpen: savedGuide !== '0',
+    doneFrom: initDoneRange.from,
+    doneTo: initDoneRange.to,
     sheet: null,
     confirm: null
   };
@@ -1804,6 +1899,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
     heroRemain: $('heroRemain'), heroRemainSub: $('heroRemainSub'),
     doneSub: $('doneSub'), donePnl: $('donePnl'), donePct: $('donePct'),
+    doneFrom: $('doneFrom'), doneTo: $('doneTo'), doneAnnualPct: $('doneAnnualPct'), doneAnnualSub: $('doneAnnualSub'), doneRangeWarn: $('doneRangeWarn'),
     allocTotalLabel: $('allocTotalLabel'), allocStock: $('allocStock'),
     allocCash: $('allocCash'), allocWire: $('allocWire'),
     allocCashUnit: $('allocCashUnit'), allocWireUnit: $('allocWireUnit'),
@@ -1978,7 +2074,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     renderAllocOutputs(st, CUR[state.cur]);
   }
   function renderStatus(s) {
-    var cur = CUR[state.cur], cfg = s.cfg, st = calcStats(s);
+    var cur = CUR[state.cur], cfg = s.cfg, st = calcStats(s, state.doneFrom, state.doneTo);
     els.heroTitle.textContent = cur.name + ' 투자 현황';
     els.heroSub.textContent = cur.short + ' · 현재 환율 ' + fmtRate(cfg.rate) + ' · 평가 환율 ' + fmtRate(st.evalRate);
     renderRateChip(cur, cfg);
@@ -2004,8 +2100,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
       els.heroRemain.classList.add('warn');
     }
     els.heroRemainSub.textContent = '시드 ' + fmtWon(cfg.seed) + ' 중';
+    if (els.doneFrom && els.doneFrom.value !== state.doneFrom) els.doneFrom.value = state.doneFrom;
+    if (els.doneTo && els.doneTo.value !== state.doneTo) els.doneTo.value = state.doneTo;
+    if (els.doneRangeWarn) els.doneRangeWarn.hidden = st.doneValid;
     els.doneSub.textContent = '완료 ' + st.doneCount + '건';
-    if (!st.doneCount) {
+    if (!st.doneValid || !st.doneCount) {
       els.donePnl.textContent = '—'; els.donePnl.className = 'stat-v';
       els.donePct.textContent = '—'; els.donePct.className = 'stat-v';
     } else {
@@ -2013,6 +2112,17 @@ function renderDoneTab_(book, cur, dones, stamp) {
       els.donePnl.className = 'stat-v ' + pnlClass(st.donePnl);
       els.donePct.textContent = fmtPct(st.donePct);
       els.donePct.className = 'stat-v ' + pnlClass(st.donePct);
+    }
+    if (els.doneAnnualPct) {
+      if (!st.doneValid || !st.doneCount) {
+        els.doneAnnualPct.textContent = '—'; els.doneAnnualPct.className = 'stat-v';
+      } else {
+        els.doneAnnualPct.textContent = fmtPct(st.doneAnnualPct);
+        els.doneAnnualPct.className = 'stat-v ' + pnlClass(st.doneAnnualPct);
+      }
+    }
+    if (els.doneAnnualSub) {
+      els.doneAnnualSub.textContent = (st.doneValid && st.doneDays > 0) ? ('기간 ' + st.doneDays + '일 기준') : '—';
     }
     renderAllocOutputs(st, cur);
   }
@@ -3436,6 +3546,19 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var b = e.target && e.target.closest ? e.target.closest('[data-open-done]') : null;
     if (b) openSheet('done', b.getAttribute('data-open-done'));
   });
+  function onDoneRangeChange() {
+    state.doneFrom = els.doneFrom ? els.doneFrom.value || '' : '';
+    state.doneTo = els.doneTo ? els.doneTo.value || '' : '';
+    renderStatus(snap(state.cur));
+  }
+  if (els.doneFrom) {
+    els.doneFrom.addEventListener('change', onDoneRangeChange);
+    els.doneFrom.addEventListener('input', onDoneRangeChange);
+  }
+  if (els.doneTo) {
+    els.doneTo.addEventListener('change', onDoneRangeChange);
+    els.doneTo.addEventListener('input', onDoneRangeChange);
+  }
 
   bindGuideField(els.gSeed, 'seed');
   bindGuideField(els.gSplits, 'splits');
@@ -3498,7 +3621,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     deleteTrade: deleteTrade,
     recoverDone: recoverDone,
     evalSellRate: evalSellRate,
-    calcStats: function (code) { return calcStats(snap(code || state.cur)); },
+    calcStats: function (code, from, to) { return calcStats(snap(code || state.cur), from, to); },
+    defaultDoneRange: defaultDoneRange,
+    doneRangeStats: doneRangeStats,
     planRounds: planRounds,
     populateInputs: function () { populateInputs(snap(state.cur)); },
     render: render,
