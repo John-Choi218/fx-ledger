@@ -760,11 +760,11 @@
             <div class="stat-v" id="donePnl">—</div>
           </div>
           <div class="stat">
-            <div class="stat-k">확정 수익률</div>
+            <div class="stat-k">시드 대비 확정 수익률</div>
             <div class="stat-v" id="donePct">—</div>
           </div>
           <div class="stat span2">
-            <div class="stat-k">연환산 수익률</div>
+            <div class="stat-k">시드 대비 연환산 수익률</div>
             <div class="stat-v" id="doneAnnualPct">—</div>
             <div class="stat-sub" id="doneAnnualSub">—</div>
           </div>
@@ -1433,8 +1433,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function doneRangeList(dones, from, to) {
     return filterDonesByRange(dones, from, to).items.slice().sort(compareDoneDesc);
   }
-  // 완료 거래 중 sellDate가 [from, to] 안에 드는 것만 집계 + 단순 연환산 수익률
-  function doneRangeStats(dones, from, to) {
+  // 완료 거래 중 sellDate가 [from, to] 안에 드는 것만 집계 + 시드 금액 기준 단순 연환산 수익률
+  function doneRangeStats(dones, from, to, seed) {
     from = typeof from === 'string' ? from : '';
     to = typeof to === 'string' ? to : '';
     var res = filterDonesByRange(dones, from, to);
@@ -1445,7 +1445,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
       cost += Number(d.cost) || 0;
       pnl += Number(d.pnl) || 0;
     });
-    var pct = cost > 0 ? pnl / cost * 100 : 0;
+    var seedBase = Number(seed);
+    if (!Number.isFinite(seedBase) || seedBase <= 0) seedBase = 0;
+    var pct = seedBase > 0 ? pnl / seedBase * 100 : null;
     var days = 0;
     if (!invalid) {
       var f = from, t = to;
@@ -1459,8 +1461,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
       days = (Number.isFinite(fMs) && Number.isFinite(tMs) && tMs >= fMs)
         ? Math.max(1, Math.round((tMs - fMs) / 86400000) + 1) : 1;
     }
-    var annualPct = (!invalid && cost > 0 && days > 0) ? pct * (365 / days) : 0;
-    return { valid: !invalid, count: items.length, cost: cost, pnl: pnl, pct: pct, days: days, annualPct: annualPct };
+    var annualPct = (!invalid && pct !== null && days > 0) ? pct * (365 / days) : null;
+    return { valid: !invalid, count: items.length, cost: cost, pnl: pnl, pct: pct, days: days, annualPct: annualPct, seed: seedBase };
   }
   function dateDot(s) {
     if (!s) return '—';
@@ -1855,12 +1857,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var evalRate = evalSellRate(cfg.rate, cfg);
     var evalValue = totalFx / cur.unit * evalRate;
     var pnl = totalFx > 0 ? evalValue - totalCost : 0;
-    var pnlPct = totalCost > 0 ? pnl / totalCost * 100 : 0;
-    var done = doneRangeStats(s.dones, doneFrom, doneTo);
+    var seedBase = Number(cfg.seed) > 0 ? Number(cfg.seed) : 0;
+    var pnlPct = seedBase > 0 ? pnl / seedBase * 100 : null;
+    var done = doneRangeStats(s.dones, doneFrom, doneTo, cfg.seed);
     var unclassified = totalFx - stockFx - s.alloc.cash - s.alloc.wire;
     return {
       cur: s.cur, totalFx: totalFx, totalCost: totalCost, stockFx: stockFx, avgRate: avgRate,
-      evalRate: evalRate, evalValue: evalValue, pnl: pnl, pnlPct: pnlPct,
+      evalRate: evalRate, evalValue: evalValue, pnl: pnl, pnlPct: pnlPct, seed: seedBase,
       remaining: cfg.seed - totalCost,
       doneCost: done.cost, donePnl: done.pnl, donePct: done.pct, doneCount: done.count,
       doneDays: done.days, doneAnnualPct: done.annualPct, doneValid: done.valid,
@@ -2126,7 +2129,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       els.heroBig.textContent = signedInt(st.pnl);
       els.heroBigUnit.textContent = '원';
       els.heroBig.className = pnlClass(st.pnl);
-      els.heroPnlSub.textContent = '평가 수익률 ' + fmtPct(st.pnlPct) + ' · 평가 환율 ' + fmtRate(st.evalRate) + ' 기준';
+      els.heroPnlSub.textContent = '시드 대비 평가 수익률 ' + (st.pnlPct === null ? '—' : fmtPct(st.pnlPct)) + ' · 평가 환율 ' + fmtRate(st.evalRate) + ' 기준';
     }
     els.heroFx.textContent = fmtFx(st.totalFx, cur);
     els.heroCost.textContent = fmtWon(st.totalCost);
@@ -2149,11 +2152,15 @@ function renderDoneTab_(book, cur, dones, stamp) {
     } else {
       els.donePnl.textContent = fmtSignedWon(st.donePnl);
       els.donePnl.className = 'stat-v ' + pnlClass(st.donePnl);
-      els.donePct.textContent = fmtPct(st.donePct);
-      els.donePct.className = 'stat-v ' + pnlClass(st.donePct);
+      if (st.donePct === null) {
+        els.donePct.textContent = '—'; els.donePct.className = 'stat-v';
+      } else {
+        els.donePct.textContent = fmtPct(st.donePct);
+        els.donePct.className = 'stat-v ' + pnlClass(st.donePct);
+      }
     }
     if (els.doneAnnualPct) {
-      if (!st.doneValid || !st.doneCount) {
+      if (!st.doneValid || !st.doneCount || st.doneAnnualPct === null) {
         els.doneAnnualPct.textContent = '—'; els.doneAnnualPct.className = 'stat-v';
       } else {
         els.doneAnnualPct.textContent = fmtPct(st.doneAnnualPct);
@@ -2161,7 +2168,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       }
     }
     if (els.doneAnnualSub) {
-      els.doneAnnualSub.textContent = (st.doneValid && st.doneDays > 0) ? ('기간 ' + st.doneDays + '일 기준') : '—';
+      els.doneAnnualSub.textContent = (st.doneValid && st.doneDays > 0) ? ((st.doneAnnualPct === null ? '시드 0원 · ' : '') + '기간 ' + st.doneDays + '일 기준') : '—';
     }
     renderDoneRange(s);
     renderAllocOutputs(st, cur);
