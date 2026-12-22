@@ -451,11 +451,20 @@
   .badge-stock { color: var(--stock-text); background: var(--stock-bg); }
   .trade-top .chev { margin-left: auto; color: var(--faint); width: 16px; height: 16px; }
   .trade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 10px; }
+  .trade-grid.trade-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
+  .trade-grid.trade-grid-3 .trade-cell .v { font-size: 13px; }
   .trade-cell { display: block; min-width: 0; }
   .trade-cell .k { display: block; font-size: 11.5px; line-height: 1.35; color: var(--quiet); }
   .trade-cell .v { display: block; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
   .trade-cell .v .small { font-weight: 500; }
   .trade-cell > .small { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 1px; }
+  /* 진행 중 거래 3열: 세 번째 칸에 목표 매도가·다음 매수가를 두 줄로 쌓아 두 행에 걸쳐 표시합니다. */
+  .trade-grid.trade-grid-3 > .trade-cell-target { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 6px; }
+  .trade-cell-target .target-line { display: block; min-width: 0; }
+  @media (max-width: 359px) {
+    .trade-grid.trade-grid-3 { gap: 8px 4px; }
+    .trade-grid.trade-grid-3 .trade-cell .v { font-size: 12px; }
+  }
   .empty { padding: 18px 4px; text-align: center; color: var(--quiet); font-size: 13.5px; line-height: 1.55; }
 
   /* bottom sheet */
@@ -1998,16 +2007,44 @@ function renderDoneTab_(book, cur, dones, stamp) {
       '<button type="button" class="btn subtle guide-add" data-plan-add="' + r.i + '">등록</button>' +
     '</div>';
   }
+  // 가이드 설정으로 매수 환율에서 목표 매도가(+목표 수익폭)와 다음 매수가(+회차별 차이)를 계산합니다.
+  // 값이 없거나 0이면 NaN → 화면에서 '—'로 표시합니다.
+  function guideTargets(rate, cfg) {
+    var r = Number(rate);
+    var out = { sell: NaN, buy: NaN };
+    if (!(r > 0) || !cfg) return out;
+    var profit = Number(cfg.profit);
+    if (Number.isFinite(profit) && profit !== 0) {
+      var sell = cfg.profitUnit === 'pct' ? r * (1 + profit / 100) : r + profit;
+      out.sell = sell > 0 ? rnd(sell, 2) : NaN;
+    }
+    var diff = Number(cfg.diff);
+    if (Number.isFinite(diff) && diff !== 0) {
+      var buy = cfg.diffUnit === 'pct' ? r * (1 + diff / 100) : r + diff;
+      out.buy = buy > 0 ? rnd(buy, 2) : NaN;
+    }
+    return out;
+  }
+  function targetCellHtml(line1, line2) {
+    return '<span class="trade-cell trade-cell-target">' + line1 + line2 + '</span>';
+  }
+  function targetLineHtml(label, valueHtml) {
+    return '<span class="target-line"><span class="k">' + label + '</span><span class="v">' + valueHtml + '</span></span>';
+  }
   function activeRowHtml(t, cur, cfg) {
     var m = tradeMetrics(t, cur, cfg);
     var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
     var sp = t.shortPending || null;
-    var rateCell;
+    var rateCell, targetCell;
     if (sp) {
       rateCell = '<span class="trade-cell"><span class="k">목표 매수 환율</span><span class="v">' + fmtRate(sp.rebuyRate) + '</span><span class="small quiet">공매도 ' + fmtRate(sp.shortRate) + '</span></span>';
+      var pendProfit = rnd(sp.shortRate - sp.rebuyRate, 2);
+      targetCell = targetCellHtml(targetLineHtml('예상 환차익', '<span class="' + pnlClass(pendProfit) + '">' + fmtSignedRate(pendProfit) + '</span>'), '');
     } else {
       var rateLine = fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : '');
       rateCell = '<span class="trade-cell"><span class="k">매수 환율</span><span class="v">' + rateLine + '</span></span>';
+      var tg = guideTargets(t.rate, cfg);
+      targetCell = targetCellHtml(targetLineHtml('목표 매도가', fmtRate(tg.sell)), targetLineHtml('다음 매수가', fmtRate(tg.buy)));
     }
     var fxSub = (t.stockFx || 0) > 1e-9 ? '<span class="small quiet">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : '';
     return '<button type="button" class="trade-row' + (sp ? ' is-shorting' : '') + '" data-open-active="' + esc(t.id) + '">' +
@@ -2016,11 +2053,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
         tradeBadgesHtml(t) +
         '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</span>' +
-      '<span class="trade-grid">' +
+      '<span class="trade-grid trade-grid-3">' +
         rateCell +
         '<span class="trade-cell"><span class="k">보유 외화</span><span class="v">' + fmtFx(t.fx, cur) + '</span>' + fxSub + '</span>' +
         '<span class="trade-cell"><span class="k">매입 원화</span><span class="v">' + fmtWon(m.cost) + '</span></span>' +
         '<span class="trade-cell"><span class="k">평가 손익</span><span class="v ' + pnlClass(m.pnl) + '">' + fmtSignedWon(m.pnl) + ' <span class="small">(' + fmtPct(m.pnlPct) + ')</span></span></span>' +
+        targetCell +
       '</span>' +
     '</button>';
   }
@@ -3730,6 +3768,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     doneRangeStats: doneRangeStats,
     doneRangeList: doneRangeList,
     planRounds: planRounds,
+    guideTargets: guideTargets,
     populateInputs: function () { populateInputs(snap(state.cur)); },
     render: render,
     openSheet: openSheet,
