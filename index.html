@@ -1642,6 +1642,34 @@ function renderDoneTab_(book, cur, dones, stamp) {
     }
     return out;
   }
+  // 분할 매수 가이드의 1회 매수 원화(시드 ÷ 분할 횟수)와, 매수 환율로 나눈 매수 외화를 계산합니다.
+  function guideRoundWon(cfg) {
+    var seed = Number(cfg && cfg.seed), n = Math.round(Number(cfg && cfg.splits));
+    if (!isFinite(seed) || !(seed > 0) || !(n >= 1)) return NaN;
+    return seed / n;
+  }
+  function autoBuyFx(cur, cfg, rateStr) {
+    var rate = toNum(rateStr), won = guideRoundWon(cfg);
+    if (!(rate > 0) || !(won > 0)) return NaN;
+    var fx = rnd(won / rate * cur.unit, cur.decimals);
+    return (isFinite(fx) && fx > 0) ? fx : NaN;
+  }
+  function autoBuyAmountText(code, cfg, rateStr, unit) {
+    var cur = CUR[code], won = guideRoundWon(cfg);
+    if (unit === 'won') return won > 0 ? fmtNum(Math.round(won), 0) : '';
+    var fx = autoBuyFx(cur, cfg, rateStr);
+    return fx > 0 ? fmtNum(fx, cur.decimals) : '';
+  }
+  function applyAutoBuyAmount(st) {
+    if (!st || st.kind !== 'addBuy') return;
+    var cfg = loadCfg(state.cur);
+    var txt = autoBuyAmountText(state.cur, cfg, st.rate, st.amountUnit === 'won' ? 'won' : 'fx');
+    if (txt === '') return;
+    st.amount = txt;
+    st.amountAuto = true;
+    var el = $('abAmount');
+    if (el) el.value = txt;
+  }
   function isLocked(t) { return (t.stockFx || 0) > 1e-9; }
   function lockedError() { return { ok: false, error: '주식 매수 금액이 있어 잠겨 있어요. 주식 매도로 현금화한 뒤 이용할 수 있어요.' }; }
 
@@ -2941,6 +2969,10 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var unit = d.amountUnit === 'won' ? 'won' : 'fx';
     var amtLabel = unit === 'won' ? '매수 원화 (원)' : '매수 외화 (' + cur.short + ')';
     var ph = unit === 'won' ? '1,000,000' : (cur.code === 'usd' ? '750.19' : '121,802');
+    var cfg = loadCfg(state.cur), roundWon = guideRoundWon(cfg);
+    var note = unit === 'won'
+      ? (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>가 자동으로 채워집니다. 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 1회 매수 원화가 자동으로 채워집니다.')
+      : (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>를 매수 환율로 나눈 값이 <b>매수 외화</b>에 자동으로 채워집니다. 매수 환율을 바꾸면 다시 계산되고, 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 매수 환율에 맞춰 <b>매수 외화</b>가 자동으로 채워집니다.');
     return sheetHead(cur.name + ' 매수 등록', cur.short + ' · 현재 환율을 기준으로 기록합니다') +
       '<form id="abForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
@@ -2955,6 +2987,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
           '<div class="field span2"><div class="field-head"><label for="abDate">매수일</label></div><div class="control"><input id="abDate" type="date" value="' + esc(d.date) + '"></div></div>' +
           '<div class="field span2"><div class="field-head"><label for="abMemo">메모 (선택)</label></div><div class="control"><input class="num" id="abMemo" type="text" autocomplete="off" placeholder="예: 1회차, 1,300원 지지선" value="' + esc(d.memo) + '"></div></div>' +
         '</div>' +
+        '<p class="form-note" id="abAutoNote">' + note + '</p>' +
         '<div class="preview" id="abPreview"></div>' +
         '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="close-sheet">취소</button><button type="submit" class="btn primary">등록</button></div>' +
       '</form>';
@@ -3298,7 +3331,10 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var cfg = loadCfg(state.cur);
     var today = todayStr();
     state.confirm = null;
-    if (kind === 'addBuy') state.sheet = { kind: 'addBuy', amountUnit: 'fx', rate: String(cfg.rate), amount: '', date: today, memo: '' };
+    if (kind === 'addBuy') {
+      var abRate = String(cfg.rate);
+      state.sheet = { kind: 'addBuy', amountUnit: 'fx', rate: abRate, amount: autoBuyAmountText(state.cur, cfg, abRate, 'fx'), amountAuto: true, date: today, memo: '' };
+    }
     else if (kind === 'settings') state.sheet = { kind: 'settings' };
     else if (kind === 'trade' || kind === 'done') state.sheet = { kind: kind, id: id };
     else if (kind === 'sell') state.sheet = { kind: 'sell', id: id, rate: String(cfg.rate), date: today };
@@ -3450,7 +3486,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (act === 'sync-copy-code') { copyAppsScriptCode(); return; }
     if (act === 'ab-unit-fx' || act === 'ab-unit-won') {
       if (sh.kind !== 'addBuy') return;
-      sh.amountUnit = act === 'ab-unit-won' ? 'won' : 'fx';
+      var nextUnit = act === 'ab-unit-won' ? 'won' : 'fx';
+      if (sh.amountUnit !== nextUnit) {
+        sh.amountUnit = nextUnit;
+        if (sh.amountAuto !== false) applyAutoBuyAmount(sh);
+      }
       renderSheet();
       return;
     }
@@ -3498,8 +3538,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
       return;
     }
     if (st.kind === 'addBuy') {
-      if (id === 'abRate') st.rate = value;
-      else if (id === 'abAmount') st.amount = value;
+      if (id === 'abRate') {
+        st.rate = value;
+        applyAutoBuyAmount(st);
+      }
+      else if (id === 'abAmount') { st.amount = value; st.amountAuto = false; }
       else if (id === 'abDate') st.date = value;
       else if (id === 'abMemo') st.memo = value;
       updateSheetPreview();
