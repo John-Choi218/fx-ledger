@@ -1658,7 +1658,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var cur = CUR[code], won = guideRoundWon(cfg);
     if (unit === 'won') return won > 0 ? fmtNum(Math.round(won), 0) : '';
     var fx = autoBuyFx(cur, cfg, rateStr);
-    return fx > 0 ? fmtNum(fx, cur.decimals) : '';
+    return fx > 0 ? fmtFixed(fx, cur.decimals) : '';
   }
   function applyAutoBuyAmount(st) {
     if (!st || st.kind !== 'addBuy') return;
@@ -2971,8 +2971,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var ph = unit === 'won' ? '1,000,000' : (cur.code === 'usd' ? '750.19' : '121,802');
     var cfg = loadCfg(state.cur), roundWon = guideRoundWon(cfg);
     var note = unit === 'won'
-      ? (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>가 자동으로 채워집니다. 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 1회 매수 원화가 자동으로 채워집니다.')
-      : (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>를 매수 환율로 나눈 값이 <b>매수 외화</b>에 자동으로 채워집니다. 매수 환율을 바꾸면 다시 계산되고, 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 매수 환율에 맞춰 <b>매수 외화</b>가 자동으로 채워집니다.');
+      ? (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>이 자동으로 채워집니다. 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 1회 매수 원화가 자동으로 채워집니다.')
+      : (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>을 매수 환율로 나눈 값이 <b>매수 외화</b>에 자동으로 채워집니다. 매수 환율을 바꾸면 다시 계산되고, 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 매수 환율에 맞춰 <b>매수 외화</b>가 자동으로 채워집니다.');
     return sheetHead(cur.name + ' 매수 등록', cur.short + ' · 현재 환율을 기준으로 기록합니다') +
       '<form id="abForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
