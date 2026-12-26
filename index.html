@@ -118,6 +118,41 @@
   .rate-chip.is-live .rate-chip-k { color: var(--ok-text); }
   .rate-chip.is-live .rate-chip-k::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 999px; background: var(--ok-text); flex: none; }
   .rate-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .toss-toggle {
+    appearance: none;
+    border: 1px solid rgb(255 255 255 / .12);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: none;
+    transition: transform 120ms ease-out, background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  }
+  :root[data-theme="light"] .toss-toggle { border-color: rgb(17 18 20 / .10); }
+  .toss-toggle::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--faint);
+    flex: none;
+  }
+  .toss-toggle:active { transform: scale(.97); }
+  .toss-toggle.is-on {
+    background: var(--short-bg);
+    color: var(--warn-text);
+    border-color: var(--warn-text);
+  }
+  .toss-toggle.is-on::before { background: var(--warn-text); }
   .rate-refresh { color: var(--quiet); }
   .rate-refresh .glyph { width: 16px; height: 16px; }
   .rate-refresh.is-loading { opacity: .7; cursor: default; }
@@ -732,6 +767,7 @@
           <svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>
         </button>
       </div>
+      <button type="button" class="toss-toggle" id="tossHigherBtn" aria-pressed="false" title="켜면 알림 간격 매도 -0.5원 / 매수 +0.5원, 끄면 매도 +0.5원 / 매수 -0.5원">토스환율이 더 높음</button>
     </div>
     <div class="tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
@@ -1333,6 +1369,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var TAB_SESSION_KEY = 'fx7_tab';
   var GUIDE_SESSION_KEY = 'fx7_guide_open';
   var THEME_KEY = 'fx7_theme';
+  var TOSS_HIGHER_KEY = 'fx7_toss_higher';
   var SYNC_URL_KEY = 'fx7_sync_url';
   var SYNC_LAST_KEY = 'fx7_sync_last';
   var SYNC_CODE_ID = 'appsScriptCode';
@@ -2011,7 +2048,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var els = {
     curUsd: $('curUsd'), curJpy: $('curJpy'),
     tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
-    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipLabel: $('rateChipLabel'), rateChipValue: $('rateChipValue'), rateRefreshBtn: $('rateRefreshBtn'),
+    settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipLabel: $('rateChipLabel'), rateChipValue: $('rateChipValue'), rateRefreshBtn: $('rateRefreshBtn'), tossHigherBtn: $('tossHigherBtn'),
     paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
     heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
     heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
@@ -2196,6 +2233,19 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var kind = live ? (hana ? ' 하나은행 환율 ' : ' 실시간 환율 ') : ' 현재 환율 ';
     els.rateChip.setAttribute('aria-label', cur.name + kind + text + ' · 환율 수정');
     els.rateChip.setAttribute('title', cur.name + kind + text + ' · 탭하여 수정');
+    renderTossToggle();
+  }
+  function isTossHigher() {
+    return lsGet(TOSS_HIGHER_KEY) === '1';
+  }
+  function renderTossToggle() {
+    if (!els.tossHigherBtn) return;
+    var on = isTossHigher();
+    els.tossHigherBtn.classList.toggle('is-on', on);
+    els.tossHigherBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    els.tossHigherBtn.setAttribute('title', on
+      ? '토스환율이 더 높음 (켜짐) · 알림 간격 매도 -0.5원 / 매수 +0.5원'
+      : '토스환율이 더 낮음 (꺼짐) · 알림 간격 매도 +0.5원 / 매수 -0.5원');
   }
   function renderTabs() {
     var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
@@ -3799,6 +3849,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
   if (els.syncChip) els.syncChip.addEventListener('click', function () { openSheet('settings'); });
   if (els.rateChip) els.rateChip.addEventListener('click', openRateSettings);
   if (els.rateRefreshBtn) els.rateRefreshBtn.addEventListener('click', function () { refreshFxRates({ manual: true, force: true }); });
+  if (els.tossHigherBtn) els.tossHigherBtn.addEventListener('click', function () {
+    var next = !isTossHigher();
+    lsSet(TOSS_HIGHER_KEY, next ? '1' : '0');
+    renderTossToggle();
+    toast(next ? '토스환율이 더 높음 · 알림 매도 -0.5 / 매수 +0.5원' : '토스환율이 더 낮음 · 알림 매도 +0.5 / 매수 -0.5원');
+  });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (!sync.url || sync.pushing || sync.timer || sync.dirty || state.sheet) return;
