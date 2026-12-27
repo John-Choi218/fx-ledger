@@ -659,7 +659,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 100%;
     min-height: 36px;
     padding: 0 10px;
@@ -2758,12 +2759,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
     updateSyncUi();
   }
   function syncChipText() {
-    if (sync.kind === 'loading') return '구글 시트 불러오는 중…';
-    if (sync.kind === 'saving') return '구글 시트 저장 중…';
+    if (sync.kind === 'loading') return '불러오는 중…';
+    if (sync.kind === 'saving') return '저장 중…';
     if (sync.kind === 'ok') return '동기화됨 ' + fmtClock(sync.lastAt || new Date());
-    if (sync.kind === 'empty') return '시트 비어 있음 · 지금 저장';
-    if (sync.kind === 'error') return '동기화 오류 · 설정';
-    if (sync.kind === 'idle') return '구글 시트 연결됨';
+    if (sync.kind === 'empty') return '시트 비어 있음';
+    if (sync.kind === 'error') return '동기화 오류';
+    if (sync.kind === 'idle') return '시트 연결됨';
     return '';
   }
   function syncDetailText() {
