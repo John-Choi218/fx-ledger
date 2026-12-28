@@ -773,7 +773,7 @@
           </button>
         </div>
       </div>
-      <button type="button" class="toss-toggle" id="tossHigherBtn" aria-pressed="false" title="켜면 알림 간격 매도 -0.5원 / 매수 +0.5원, 끄면 매도 +0.5원 / 매수 -0.5원">토스환율이 더 높음</button>
+      <button type="button" class="toss-toggle" id="tossHigherBtn" aria-pressed="false" title="켜면 알림 간격 매도 -0.5원 / 매수 -0.5원, 끄면 매도 +0.5원 / 매수 +0.5원">토스환율이 더 높음</button>
     </div>
     <div class="tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
@@ -2250,8 +2250,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     els.tossHigherBtn.classList.toggle('is-on', on);
     els.tossHigherBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     els.tossHigherBtn.setAttribute('title', on
-      ? '토스환율이 더 높음 (켜짐) · 알림 간격 매도 -0.5원 / 매수 +0.5원'
-      : '토스환율이 더 낮음 (꺼짐) · 알림 간격 매도 +0.5원 / 매수 -0.5원');
+      ? '토스환율이 더 높음 (켜짐) · 알림 간격 매도 -0.5원 / 매수 -0.5원'
+      : '토스환율이 더 낮음 (꺼짐) · 알림 간격 매도 +0.5원 / 매수 +0.5원');
   }
   function renderTabs() {
     var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
@@ -3859,7 +3859,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var next = !isTossHigher();
     lsSet(TOSS_HIGHER_KEY, next ? '1' : '0');
     renderTossToggle();
-    toast(next ? '토스환율이 더 높음 · 알림 매도 -0.5 / 매수 +0.5원' : '토스환율이 더 낮음 · 알림 매도 +0.5 / 매수 -0.5원');
+    toast(next ? '토스환율이 더 높음 · 알림 매도 -0.5 / 매수 -0.5원' : '토스환율이 더 낮음 · 알림 매도 +0.5 / 매수 +0.5원');
   });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
