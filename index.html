@@ -191,6 +191,15 @@
   }
   .tab-btn:active { transform: scale(.97); }
   .tab-btn.active { background: var(--key); color: var(--on-key); }
+  /* 통화 탭 3개(달러·원화투자·엔화)가 모바일 360px에서도 잘리지 않게 글자 크기·여백을 조금 줄입니다. */
+  .tabs.cur-tabs { gap: 0; }
+  .tabs.cur-tabs .tab-btn { letter-spacing: -0.01em; }
+  @media (max-width: 460px) {
+    .tabs.cur-tabs .tab-btn { font-size: 12px; padding: 0 3px; letter-spacing: -0.02em; }
+  }
+  @media (max-width: 374px) {
+    .tabs.cur-tabs .tab-btn { font-size: 11.3px; padding: 0 2px; }
+  }
 
   /* cards */
   .card {
@@ -775,8 +784,9 @@
       </div>
       <button type="button" class="toss-toggle" id="tossHigherBtn" aria-pressed="false" title="켜면 알림 간격 매도 -0.5원 / 매수 -0.5원, 끄면 매도 +0.5원 / 매수 +0.5원">토스환율이 더 높음</button>
     </div>
-    <div class="tabs" role="tablist" aria-label="통화 선택">
+    <div class="tabs cur-tabs" role="tablist" aria-label="통화 선택">
       <button type="button" class="tab-btn active" id="curUsd" role="tab" aria-selected="true">달러 (USD)</button>
+      <button type="button" class="tab-btn" id="curKrwUsd" role="tab" aria-selected="false">원화투자 (USD)</button>
       <button type="button" class="tab-btn" id="curJpy" role="tab" aria-selected="false">엔화 (JPY 100엔)</button>
     </div>
     <div class="tabs" role="tablist" aria-label="투자 관리">
@@ -801,18 +811,19 @@
           <div class="hero-k">현재 평가손익</div>
           <div class="hero-big"><span id="heroBig">—</span><span class="unit" id="heroBigUnit"></span></div>
           <div class="hero-cap" id="heroPnlSub">매수를 등록하면 현재 환율 기준 평가손익이 표시됩니다.</div>
+          <div class="hero-cap" id="heroUsdGain" hidden></div>
         </div>
         <div class="hero-grid">
           <div class="fill-box">
-            <div class="k">보유 외화</div>
+            <div class="k" id="heroFxLabel">보유 외화</div>
             <div class="v" id="heroFx">$0.00</div>
           </div>
           <div class="fill-box">
-            <div class="k">총 매입 원화</div>
+            <div class="k" id="heroCostLabel">총 매입 원화</div>
             <div class="v" id="heroCost">0원</div>
           </div>
           <div class="fill-box">
-            <div class="k">평균 매수 단가</div>
+            <div class="k" id="heroAvgLabel">평균 매수 단가</div>
             <div class="v" id="heroAvg">—</div>
           </div>
           <div class="fill-box">
@@ -894,7 +905,7 @@
     <!-- ② 투자 진행 중 -->
     <section class="pane" id="paneActive" aria-label="투자 진행 중" hidden>
       <button type="button" class="btn primary add-btn" id="addBuyBtn">
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>매수 등록
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg><span id="addBuyBtnLabel">매수 등록</span>
       </button>
 
       <section class="card" aria-label="진행 중 거래">
@@ -905,10 +916,10 @@
         <div class="trade-list" id="activeList"></div>
       </section>
 
-      <section class="card" aria-label="분할 매수 가이드">
+      <section class="card" id="guideCard" aria-label="분할 매수 가이드">
         <button type="button" class="guide-toggle" id="guideToggle" aria-expanded="true">
           <span class="guide-toggle-text">
-            <span class="card-title">분할 매수 가이드</span>
+            <span class="card-title" id="guideTitle">분할 매수 가이드</span>
             <span class="quiet small" id="guideSummary"></span>
           </span>
           <svg class="glyph guide-chev" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
@@ -928,7 +939,7 @@
               <div class="control"><input class="num" id="gBase" type="text" inputmode="decimal" autocomplete="off" placeholder="1,333"></div>
             </div>
             <div class="field">
-              <div class="field-head"><label for="gDiff">회차별 차이</label></div>
+              <div class="field-head"><label for="gDiff" id="lblGDiff">회차별 차이</label></div>
               <div class="control">
                 <input class="num" id="gDiff" type="text" inputmode="text" autocomplete="off" placeholder="-5">
                 <div class="seg" role="group" aria-label="회차별 차이 단위">
@@ -938,7 +949,7 @@
               </div>
             </div>
             <div class="field">
-              <div class="field-head"><label for="gProfit">목표 수익폭</label></div>
+              <div class="field-head"><label for="gProfit" id="lblGProfit">목표 수익폭</label></div>
               <div class="control">
                 <input class="num" id="gProfit" type="text" inputmode="decimal" autocomplete="off" placeholder="10">
                 <div class="seg" role="group" aria-label="목표 수익폭 단위">
@@ -948,7 +959,7 @@
               </div>
             </div>
           </div>
-          <p class="form-note">회차별 차이가 음수면 회차마다 매수 환율이 그만큼 낮아집니다(예: -5원 → 1,333 · 1,328 · 1,323…). 원/% 전환 시 1회차 기준 환율로 환산합니다. 각 회차의 <b>등록</b>을 누르면 바로 투자 진행 중 거래로 추가됩니다.</p>
+          <p class="form-note" id="guideNote">회차별 차이가 음수면 회차마다 매수 환율이 그만큼 낮아집니다(예: -5원 → 1,333 · 1,328 · 1,323…). 원/% 전환 시 1회차 기준 환율로 환산합니다. 각 회차의 <b>등록</b>을 누르면 바로 투자 진행 중 거래로 추가됩니다.</p>
           <div class="guide-list" id="guideList"></div>
         </div>
       </section>
@@ -988,7 +999,7 @@
  *  4. 장부 웹페이지의 ⚙ 설정 → 구글 시트 동기화에 그 URL을 붙여넣고 [연결 및 불러오기]를 누른다.
  *
  *  · state_json 시트의 A1 셀에 전체 장부 JSON이 저장됩니다.
- *  · USD_진행중 · USD_완료 · JPY_진행중 · JPY_완료 탭은 사람이 보기 쉽게 매번 새로 그려집니다.
+ *  · USD_진행중 · USD_완료 · KRWUSD_진행중 · KRWUSD_완료 · JPY_진행중 · JPY_완료 탭은 사람이 보기 쉽게 매번 새로 그려집니다.
  */
 
 var SPREADSHEET_ID = ''; // 비워 두면 이 스크립트가 붙어 있는 시트(확장 프로그램 → Apps Script)를 사용합니다.
@@ -996,8 +1007,10 @@ var SPREADSHEET_ID = ''; // 비워 두면 이 스크립트가 붙어 있는 시�
 var STATE_SHEET_NAME = 'state_json';
 var BASE_FEE_PCT = 1.5;
 var CURRENCIES = [
-  { code: 'usd', tab: 'USD', name: '달러', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333 },
-  { code: 'jpy', tab: 'JPY', name: '엔화', unit: 100, decimals: 0, basis: '100엔', rateDec: 2, fxDec: 0, defaultRate: 821 }
+  { code: 'usd', fxUnit: 'USD', tab: 'USD', name: '달러', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333 },
+  // 원화투자(USD) — 역방향: 달러를 팔아 원화를 확보(매도 진입)한 뒤 환율이 내려가면 재매수(청산)
+  { code: 'krw_usd', fxUnit: 'USD', tab: 'KRWUSD', name: '원화투자(USD)', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333, inverse: true },
+  { code: 'jpy', fxUnit: 'JPY', tab: 'JPY', name: '엔화', unit: 100, decimals: 0, basis: '100엔', rateDec: 2, fxDec: 0, defaultRate: 821 }
 ];
 
 /* ---------- entry points ---------- */
@@ -1159,6 +1172,21 @@ function evalSellRate_(cfg) {
   return num_(cfg.rate, 0) * (1 - spread / 100) * (1 - feePct / 100);
 }
 
+/**
+ * 평가 환율. 일반 통화는 매도 시 적용되는 환율(현재 환율 × 계수),
+ * 역방향(inverse: 원화투자)은 확보 원화로 달러를 되살 때의 평가 재매수 환율(현재 환율 ÷ 계수).
+ * 스프레드 0% · 우대 100%이면 둘 다 현재 환율 그대로입니다.
+ */
+function evalRateFor_(cfg, inverse) {
+  var spread = clamp_(num_(cfg.spread, 0), 0, 100);
+  var waiver = clamp_(num_(cfg.waiver, 0), 0, 100);
+  var feePct = BASE_FEE_PCT * (1 - waiver / 100);
+  var f = (1 - spread / 100) * (1 - feePct / 100);
+  var rate = num_(cfg.rate, 0);
+  if (!(f > 0)) return rate;
+  return inverse ? rate / f : rate * f;
+}
+
 function collectActives_(keys, code) {
   var prefix = 'fx7_' + code + '_active_';
   var out = [];
@@ -1243,7 +1271,9 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
   sheet.clear();
   sheet.setFrozenRows(0);
 
-  var evalRate = evalSellRate_(cfg);
+  var inv = !!cur.inverse;
+  var fxUnit = cur.fxUnit || cur.tab;
+  var evalRate = evalRateFor_(cfg, inv);
   var totalFx = 0, totalCost = 0, totalValue = 0, stockFx = 0;
   actives.forEach(function (t) {
     totalFx += t.fx;
@@ -1251,18 +1281,21 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
     totalValue += t.fx / cur.unit * evalRate;
     stockFx += t.stockFx;
   });
-  var pnl = totalFx > 0 ? totalValue - totalCost : 0;
+  // 일반: 평가 손익 = 평가 가치 − 매입 원화 / 역방향: 확보 원화 − 재매수 환산 원화
+  var pnl = totalFx > 0 ? (inv ? totalCost - totalValue : totalValue - totalCost) : 0;
   var pnlPct = totalCost > 0 ? pnl / totalCost * 100 : 0;
 
   sheet.getRange('A1').setValue(cur.tab + ' ' + cur.name + ' 진행 중 거래').setFontWeight('bold').setFontSize(14);
   sheet.getRange('A2').setValue(
-    stamp + ' · 현재 환율 ' + cfg.rate + '원/' + cur.basis + ' · 평가 환율 ' + rnd_(evalRate, 2) + '원/' + cur.basis +
-    ' · 진행 중 ' + actives.length + '건 · 보유 ' + cur.tab + ' ' + fxText_(totalFx, cur) +
-    ' · 매입 ' + wonText_(totalCost) + ' · 평가 손익 ' + signedWonText_(pnl) + ' (' + pctText_(pnlPct) + ')' +
-    (stockFx > 0 ? ' · 주식 보유 ' + cur.tab + ' ' + fxText_(stockFx, cur) : '')
+    stamp + ' · 현재 환율 ' + cfg.rate + '원/' + cur.basis + ' · ' + (inv ? '평가 재매수 환율 ' : '평가 환율 ') + rnd_(evalRate, 2) + '원/' + cur.basis +
+    ' · 진행 중 ' + actives.length + '건 · ' + (inv ? '매도 ' : '보유 ') + fxUnit + ' ' + fxText_(totalFx, cur) +
+    ' · ' + (inv ? '확보 ' : '매입 ') + wonText_(totalCost) + ' · 평가 손익 ' + signedWonText_(pnl) + ' (' + pctText_(pnlPct) + ')' +
+    (stockFx > 0 ? ' · 주식 보유 ' + fxUnit + ' ' + fxText_(stockFx, cur) : '')
   ).setFontColor('#6B7280');
 
-  var header = ['매수일', '매수 환율(원/' + cur.basis + ')', '보유 외화(' + cur.tab + ')', '매입 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + cur.tab + ')', '공매도 조정(원)', '메모'];
+  var header = inv
+    ? ['매도일', '매도 환율(원/' + cur.basis + ')', '매도 외화(' + fxUnit + ')', '확보 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + fxUnit + ')', '선매수 조정(원)', '메모']
+    : ['매수일', '매수 환율(원/' + cur.basis + ')', '보유 외화(' + fxUnit + ')', '매입 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + fxUnit + ')', '공매도 조정(원)', '메모'];
   sheet.getRange(3, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 3, header.length);
 
@@ -1272,7 +1305,7 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
     var rows = actives.map(function (t) {
       var cost = t.fx / cur.unit * t.rate;
       var value = t.fx / cur.unit * evalRate;
-      var p = value - cost;
+      var p = inv ? cost - value : value - cost;
       var pct = cost > 0 ? p / cost * 100 : 0;
       return [
         t.date,
@@ -1307,6 +1340,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
   sheet.clear();
   sheet.setFrozenRows(0);
 
+  var inv = !!cur.inverse;
+  var fxUnit = cur.fxUnit || cur.tab;
   var totalCost = 0, totalPnl = 0;
   dones.forEach(function (d) { totalCost += d.cost; totalPnl += d.pnl; });
   var totalPct = totalCost > 0 ? totalPnl / totalCost * 100 : 0;
@@ -1316,7 +1351,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     stamp + ' · 완료 ' + dones.length + '건 · 확정 손익 ' + signedWonText_(totalPnl) + ' (' + pctText_(totalPct) + ')'
   ).setFontColor('#6B7280');
 
-  var header = ['완료일', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(' + cur.tab + ')', '매입 원화(원)', '매도 금액(원)', '확정 손익(원)', '수익률(%)', '메모'];
+  var header = inv
+    ? ['완료일', '구분', '매도일', '매도가(원)', '재매수가(원)', '수량(' + fxUnit + ')', '확보 원화(원)', '재매수 원화(원)', '확정 손익(원)', '수익률(%)', '메모']
+    : ['완료일', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(' + fxUnit + ')', '매입 원화(원)', '매도 금액(원)', '확정 손익(원)', '수익률(%)', '메모'];
   sheet.getRange(3, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 3, header.length);
 
@@ -1326,7 +1363,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var rows = dones.map(function (d) {
       return [
         d.sellDate,
-        d.partial ? '분할 매도' : '전액 매도',
+        inv ? (d.partial ? '분할 재매수' : '전액 재매수') : (d.partial ? '분할 매도' : '전액 매도'),
         d.date,
         rnd_(d.buyRate, 2),
         rnd_(d.sellRate, 2),
@@ -1360,6 +1397,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
     usd: {
       code: 'usd', name: '달러', short: 'USD', sym: '$', unit: 1, decimals: 2, basis: '1달러',
       defaults: { rate: 1333, seed: 10000000, spread: 0, waiver: 100, splits: 10, base: 1333, diff: -5, diffUnit: 'won', profit: 10, profitUnit: 'won' }
+    },
+    // 원화투자 (USD) — '셀 스플릿' 역방향: 달러를 팔아 원화를 확보(매도 진입)한 뒤, 환율이 내려가면 확보 원화로 달러를 다시 삽니다(재매수 청산).
+    krw_usd: {
+      code: 'krw_usd', name: '원화투자 (USD)', short: 'USD', sym: '$', unit: 1, decimals: 2, basis: '1달러', inverse: true, liveCode: 'usd',
+      defaults: { rate: 1333, seed: 10000000, spread: 0, waiver: 100, splits: 10, base: 1333, diff: 5, diffUnit: 'won', profit: 10, profitUnit: 'won' }
     },
     jpy: {
       code: 'jpy', name: '엔화', short: 'JPY', sym: '¥', unit: 100, decimals: 0, basis: '100엔',
@@ -1459,7 +1501,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var shown = fmtFx(v, cur);
     var text = fxCopyText(v, cur);
     if (!text) return shown;
-    return '<span class="fx-copy" data-copy-fx="' + esc(text) + '" role="button" aria-label="보유 외화 ' + esc(text) + ' 복사" title="탭하여 숫자 복사">' +
+    return '<span class="fx-copy" data-copy-fx="' + esc(text) + '" role="button" aria-label="' + (cur.inverse ? '매도 외화 ' : '보유 외화 ') + esc(text) + ' 복사" title="탭하여 숫자 복사">' +
       '<span class="fx-copy-num">' + shown + '</span>' + FX_COPY_ICO + FX_COPY_OK +
     '</span>';
   }
@@ -1696,19 +1738,41 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function saveDone(code, d) { lsSet(DONE_PREFIX(code) + d.id, JSON.stringify(d)); }
 
   /* ---------- math ---------- */
-  function evalSellRate(rate, cfg) {
+  // 스프레드·수수료 우대를 반영한 환전 계수 (기본: 스프레드 0% · 우대 100% → 1)
+  function feeFactor(cfg) {
     var spread = clampNum(Number(cfg.spread) || 0, 0, 100);
     var waiver = clampNum(Number(cfg.waiver) || 0, 0, 100);
     var feePct = BASE_FEE_PCT * (1 - waiver / 100);
-    return rate * (1 - spread / 100) * (1 - feePct / 100);
+    return (1 - spread / 100) * (1 - feePct / 100);
   }
+  // 일반 통화: 달러를 팔아 원화로 바꿀 때 적용되는 평가 환율 = 현재 환율 × 계수
+  function evalSellRate(rate, cfg) {
+    return rate * feeFactor(cfg);
+  }
+  // 역방향(원화투자): 확보 원화로 달러를 되살 때 적용되는 평가 재매수 환율 = 현재 환율 ÷ 계수
+  function evalRebuyRate(rate, cfg) {
+    var f = feeFactor(cfg);
+    return f > 0 ? rate / f : rate;
+  }
+  function evalRateFor(rate, cfg, cur) {
+    return cur && cur.inverse ? evalRebuyRate(rate, cfg) : evalSellRate(rate, cfg);
+  }
+  // tradeCost: 일반 = 매입 원화 / 역방향 = 매도로 확보한 원화
   function tradeCost(t, cur) { return t.fx / cur.unit * t.rate; }
+  // 일반 = 매도 수령(proceeds) − 매입 원가(cost) / 역방향 = 확보 원화(cost) − 재매수 원화(proceeds)
+  function sellTradePnl(cost, proceeds, cur) { return cur && cur.inverse ? cost - proceeds : proceeds - cost; }
   function tradeMetrics(t, cur, cfg) {
-    var evalRate = evalSellRate(cfg.rate, cfg);
+    var evalRate = evalRateFor(cfg.rate, cfg, cur);
     var cost = t.fx / cur.unit * t.rate;
     var value = t.fx / cur.unit * evalRate;
-    var pnl = value - cost;
-    return { cost: cost, evalRate: evalRate, value: value, pnl: pnl, pnlPct: cost > 0 ? pnl / cost * 100 : 0 };
+    var pnl = sellTradePnl(cost, value, cur);
+    var out = { cost: cost, evalRate: evalRate, value: value, pnl: pnl, pnlPct: cost > 0 ? pnl / cost * 100 : 0 };
+    if (cur.inverse) {
+      // 확보 원화로 되살 수 있는 달러 수와, 매도한 달러 대비 늘어난 달러 수 (예: entryRate*fx/exitRate − fx)
+      out.rebuyFx = evalRate > 0 ? cost / evalRate : NaN;
+      out.usdGain = Number.isFinite(out.rebuyFx) ? out.rebuyFx - t.fx : NaN;
+    }
+    return out;
   }
   function planRounds(cfg, cur) {
     var n = clampNum(Math.round(Number(cfg.splits)) || 1, 1, 50);
@@ -1723,7 +1787,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
       cumWon += alloc;
       cumFx += fx;
       var avg = cumFx > 0 ? cumWon / cumFx * cur.unit : 0;
-      var target = avg > 0 ? (cfg.profitUnit === 'pct' ? avg * (1 + cfg.profit / 100) : avg + cfg.profit) : 0;
+      // 일반: 누적 평단 + 목표 수익폭 = 목표 매도가 / 역방향: 누적 평균 매도가 − 목표 수익폭 = 목표 재매수가
+      var target = 0;
+      if (avg > 0) {
+        if (cur.inverse) target = cfg.profitUnit === 'pct' ? avg * (1 - cfg.profit / 100) : avg - cfg.profit;
+        else target = cfg.profitUnit === 'pct' ? avg * (1 + cfg.profit / 100) : avg + cfg.profit;
+      }
       target = Math.max(target, 0.01);
       out.push({ i: i, alloc: alloc, rate: rate, fx: fx, avg: avg, target: target });
     }
@@ -1766,8 +1835,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var cur = CUR[code];
     var rate = toNum(input.rate);
     var amount = toNum(input.amount);
-    if (!(rate > 0)) return { ok: false, error: '매수 환율을 확인해 주세요.' };
-    if (!(amount > 0)) return { ok: false, error: '매수 금액을 확인해 주세요.' };
+    if (!(rate > 0)) return { ok: false, error: cur.inverse ? '매도 환율을 확인해 주세요.' : '매수 환율을 확인해 주세요.' };
+    if (!(amount > 0)) return { ok: false, error: cur.inverse ? '매도 금액을 확인해 주세요.' : '매수 금액을 확인해 주세요.' };
     rate = rnd(rate, 2);
     var fx, won;
     if (input.amountUnit === 'won') {
@@ -1777,7 +1846,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       fx = rnd(amount, cur.decimals);
       won = Math.round(fx / cur.unit * rate);
     }
-    if (!(fx > 0)) return { ok: false, error: '매수 금액이 너무 작아요.' };
+    if (!(fx > 0)) return { ok: false, error: cur.inverse ? '매도 금액이 너무 작아요.' : '매수 금액이 너무 작아요.' };
     var date = typeof input.date === 'string' && input.date ? input.date : todayStr();
     var memo = String(input.memo == null ? '' : input.memo).trim();
     var id = newId('t');
@@ -1797,12 +1866,12 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
     if (isLocked(t)) return lockedError();
     var r = toNum(sellRate);
-    if (!(r > 0)) return { ok: false, error: '매도 환율을 확인해 주세요.' };
+    if (!(r > 0)) return { ok: false, error: cur.inverse ? '청산 환율(재매수 환율)을 확인해 주세요.' : '매도 환율을 확인해 주세요.' };
     r = rnd(r, 2);
     var date = typeof sellDate === 'string' && sellDate ? sellDate : todayStr();
     var cost = tradeCost(t, cur);
     var proceeds = t.fx / cur.unit * r;
-    var pnl = proceeds - cost;
+    var pnl = sellTradePnl(cost, proceeds, cur);
     var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
     var ev = { id: newId('h'), type: 'sell', date: date, fx: t.fx, rate: r, cost: cost, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct };
     var hist = t.history.concat([ev]);
@@ -1824,18 +1893,18 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
     if (isLocked(t)) return lockedError();
     var amt = toNum(fxAmount);
-    if (!(amt > 0)) return { ok: false, error: '매도 외화 수량을 확인해 주세요.' };
+    if (!(amt > 0)) return { ok: false, error: cur.inverse ? '재매수할 외화 수량을 확인해 주세요.' : '매도 외화 수량을 확인해 주세요.' };
     amt = rnd(amt, cur.decimals);
-    if (!(amt > 0)) return { ok: false, error: '매도 외화 수량이 너무 작아요.' };
-    if (amt > t.fx + 1e-6) return { ok: false, error: '보유 외화보다 많이 매도할 수 없어요.' };
+    if (!(amt > 0)) return { ok: false, error: cur.inverse ? '재매수 외화 수량이 너무 작아요.' : '매도 외화 수량이 너무 작아요.' };
+    if (amt > t.fx + 1e-6) return { ok: false, error: cur.inverse ? '매도 외화보다 많이 재매수할 수 없어요.' : '보유 외화보다 많이 매도할 수 없어요.' };
     if (amt >= t.fx - 1e-6) return sellTrade(code, id, sellRate, sellDate);
     var r = toNum(sellRate);
-    if (!(r > 0)) return { ok: false, error: '매도 환율을 확인해 주세요.' };
+    if (!(r > 0)) return { ok: false, error: cur.inverse ? '청산 환율(재매수 환율)을 확인해 주세요.' : '매도 환율을 확인해 주세요.' };
     r = rnd(r, 2);
     var date = typeof sellDate === 'string' && sellDate ? sellDate : todayStr();
     var cost = amt / cur.unit * t.rate;
     var proceeds = amt / cur.unit * r;
-    var pnl = proceeds - cost;
+    var pnl = sellTradePnl(cost, proceeds, cur);
     var pnlPct = cost > 0 ? pnl / cost * 100 : 0;
     var ev = { id: newId('h'), type: 'partial_sell', date: date, fx: amt, rate: r, cost: cost, proceeds: proceeds, pnl: pnl, pnlPct: pnlPct };
     var histSnapshot = t.history.concat([ev]);
@@ -1853,13 +1922,14 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
 
   function shortTrade(code, id, shortRate, rebuyRate, dateStr) {
+    var cur = CUR[code];
     var actives = loadActives(code);
     var t = actives[id];
     if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
     if (isLocked(t)) return lockedError();
-    if (t.shortPending) return { ok: false, error: '이미 공매도 진행중인 거래예요. 먼저 매수로 마무리해 주세요.' };
+    if (t.shortPending) return { ok: false, error: cur.inverse ? '이미 선매수 진행중인 거래예요. 먼저 매도로 마무리해 주세요.' : '이미 공매도 진행중인 거래예요. 먼저 매수로 마무리해 주세요.' };
     var sr = toNum(shortRate), rr = toNum(rebuyRate);
-    if (!(sr > 0) || !(rr > 0)) return { ok: false, error: '공매도 환율과 목표 재매수 환율을 확인해 주세요.' };
+    if (!(sr > 0) || !(rr > 0)) return { ok: false, error: cur.inverse ? '선매수 환율과 목표 매도 환율을 확인해 주세요.' : '공매도 환율과 목표 재매수 환율을 확인해 주세요.' };
     sr = rnd(sr, 2); rr = rnd(rr, 2);
     var date = typeof dateStr === 'string' && dateStr ? dateStr : todayStr();
     t.shortPending = { shortRate: sr, rebuyRate: rr, date: date };
@@ -1868,17 +1938,25 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
 
   function rebuyShortTrade(code, id, rebuyRate, dateStr) {
+    var cur = CUR[code];
     var actives = loadActives(code);
     var t = actives[id];
     if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
-    if (!t.shortPending) return { ok: false, error: '공매도 진행중인 거래가 아니에요.' };
+    if (!t.shortPending) return { ok: false, error: cur.inverse ? '선매수 진행중인 거래가 아니에요.' : '공매도 진행중인 거래가 아니에요.' };
     var rr = toNum(rebuyRate);
-    if (!(rr > 0)) return { ok: false, error: '매수 환율을 확인해 주세요.' };
+    if (!(rr > 0)) return { ok: false, error: cur.inverse ? '매도 환율을 확인해 주세요.' : '매수 환율을 확인해 주세요.' };
     rr = rnd(rr, 2);
     var sr = rnd(Number(t.shortPending.shortRate), 2);
-    var unitProfit = rnd(sr - rr, 2);
     var before = t.rate;
-    var after = Math.max(0.01, rnd(before - unitProfit, 2));
+    var unitProfit, after;
+    if (cur.inverse) {
+      // 선매수: 낮게 사둔 달러를 높게 팔아 환차익(매도 − 선매수)만큼 평균 매도가를 올립니다.
+      unitProfit = rnd(rr - sr, 2);
+      after = Math.max(0.01, rnd(before + unitProfit, 2));
+    } else {
+      unitProfit = rnd(sr - rr, 2);
+      after = Math.max(0.01, rnd(before - unitProfit, 2));
+    }
     var orig = rnd(before + (t.shortTotal || 0), 2);
     var date = typeof dateStr === 'string' && dateStr ? dateStr : todayStr();
     t.rate = after;
@@ -1891,10 +1969,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
 
   function cancelShortPending(code, id) {
+    var cur = CUR[code];
     var actives = loadActives(code);
     var t = actives[id];
     if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
-    if (!t.shortPending) return { ok: false, error: '공매도 진행중인 거래가 아니에요.' };
+    if (!t.shortPending) return { ok: false, error: cur.inverse ? '선매수 진행중인 거래가 아니에요.' : '공매도 진행중인 거래가 아니에요.' };
     t.shortPending = null;
     saveActive(code, t);
     return { ok: true, trade: t };
@@ -1953,7 +2032,10 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var hist = d.history.filter(function (h) { return h.id !== d.histId; });
     var shortTotal = 0;
     hist.forEach(function (h) {
-      if (h.type === 'short') shortTotal = rnd(shortTotal + (Number(h.unitProfit) || 0), 2);
+      if (h.type === 'short') {
+        var up = Number(h.unitProfit) || 0;
+        shortTotal = rnd(shortTotal + (cur.inverse ? -up : up), 2);
+      }
     });
     var t = {
       id: id, date: d.date || todayStr(), rate: d.buyRate, fx: d.fx, memo: d.memo || '',
@@ -1978,9 +2060,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
       stockFx += (t.stockFx || 0);
     });
     var avgRate = totalFx > 0 ? totalCost / (totalFx / cur.unit) : 0;
-    var evalRate = evalSellRate(cfg.rate, cfg);
+    var evalRate = evalRateFor(cfg.rate, cfg, cur);
     var evalValue = totalFx / cur.unit * evalRate;
-    var pnl = totalFx > 0 ? evalValue - totalCost : 0;
+    var pnl = totalFx > 0 ? sellTradePnl(totalCost, evalValue, cur) : 0;
+    var rebuyFx = cur.inverse && evalRate > 0 ? totalCost / evalRate : NaN;
+    var usdGain = cur.inverse && Number.isFinite(rebuyFx) ? rebuyFx - totalFx : NaN;
     var seedBase = Number(cfg.seed) > 0 ? Number(cfg.seed) : 0;
     var pnlPct = seedBase > 0 ? pnl / seedBase * 100 : null;
     var done = doneRangeStats(s.dones, doneFrom, doneTo, cfg.seed);
@@ -1988,6 +2072,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     return {
       cur: s.cur, totalFx: totalFx, totalCost: totalCost, stockFx: stockFx, avgRate: avgRate,
       evalRate: evalRate, evalValue: evalValue, pnl: pnl, pnlPct: pnlPct, seed: seedBase,
+      rebuyFx: rebuyFx, usdGain: usdGain,
       remaining: cfg.seed - totalCost,
       doneCost: done.cost, donePnl: done.pnl, donePct: done.pct, doneCount: done.count,
       doneDays: done.days, doneAnnualPct: done.annualPct, doneValid: done.valid,
@@ -2003,7 +2088,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var savedGuide = ssGet(GUIDE_SESSION_KEY);
   var initDoneRange = defaultDoneRange();
   var state = {
-    cur: (savedCur === 'usd' || savedCur === 'jpy') ? savedCur : 'usd',
+    cur: (savedCur === 'usd' || savedCur === 'krw_usd' || savedCur === 'jpy') ? savedCur : 'usd',
     tab: (savedTab === 'status' || savedTab === 'active' || savedTab === 'done') ? savedTab : 'status',
     guideOpen: savedGuide !== '0',
     doneFrom: initDoneRange.from,
@@ -2052,12 +2137,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
   var fxLive = { at: 0, usd: 0, jpy: 0, source: '', sourceName: '', date: '', loading: false, error: '', seq: 0 };
 
   var els = {
-    curUsd: $('curUsd'), curJpy: $('curJpy'),
+    curUsd: $('curUsd'), curKrwUsd: $('curKrwUsd'), curJpy: $('curJpy'),
     tabStatus: $('tabStatus'), tabActive: $('tabActive'), tabDone: $('tabDone'),
     settingsBtn: $('settingsBtn'), themeBtn: $('themeBtn'), syncChip: $('syncChip'), rateChip: $('rateChip'), rateChipLabel: $('rateChipLabel'), rateChipValue: $('rateChipValue'), rateRefreshBtn: $('rateRefreshBtn'), tossHigherBtn: $('tossHigherBtn'),
     paneStatus: $('paneStatus'), paneActive: $('paneActive'), paneDone: $('paneDone'),
     heroTitle: $('heroTitle'), heroSub: $('heroSub'), heroBig: $('heroBig'), heroBigUnit: $('heroBigUnit'),
-    heroPnlSub: $('heroPnlSub'), heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
+    heroPnlSub: $('heroPnlSub'), heroUsdGain: $('heroUsdGain'), heroFxLabel: $('heroFxLabel'), heroCostLabel: $('heroCostLabel'), heroAvgLabel: $('heroAvgLabel'),
+    heroFx: $('heroFx'), heroCost: $('heroCost'), heroAvg: $('heroAvg'),
     heroRemain: $('heroRemain'), heroRemainSub: $('heroRemainSub'),
     doneSub: $('doneSub'), donePnl: $('donePnl'), donePct: $('donePct'),
     doneFrom: $('doneFrom'), doneTo: $('doneTo'), doneAnnualPct: $('doneAnnualPct'), doneAnnualSub: $('doneAnnualSub'), doneRangeWarn: $('doneRangeWarn'), doneRangeList: $('doneRangeList'),
@@ -2065,7 +2151,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     allocCash: $('allocCash'), allocWire: $('allocWire'),
     allocCashUnit: $('allocCashUnit'), allocWireUnit: $('allocWireUnit'),
     allocRest: $('allocRest'), allocWarn: $('allocWarn'),
-    addBuyBtn: $('addBuyBtn'),
+    addBuyBtn: $('addBuyBtn'), addBuyBtnLabel: $('addBuyBtnLabel'),
+    guideCard: $('guideCard'), guideTitle: $('guideTitle'), guideNote: $('guideNote'), lblGDiff: $('lblGDiff'), lblGProfit: $('lblGProfit'),
     guideToggle: $('guideToggle'), guideSummary: $('guideSummary'), guideBody: $('guideBody'),
     gSeed: $('gSeed'), gSplits: $('gSplits'), gBase: $('gBase'), gDiff: $('gDiff'), gProfit: $('gProfit'),
     gDiffWon: $('gDiffWon'), gDiffPct: $('gDiffPct'), gProfitWon: $('gProfitWon'), gProfitPct: $('gProfitPct'),
@@ -2097,46 +2184,71 @@ function renderDoneTab_(book, cur, dones, stamp) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
-  function tradeBadgesHtml(t) {
+  function tradeBadgesHtml(t, cur) {
+    var inv = !!(cur && cur.inverse);
     var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
     var hasStock = (t.stockFx || 0) > 1e-9;
     var out = '';
     if (hasStock) out += '<span class="badge badge-stock">주식매수</span>';
-    if (t.shortPending) out += '<span class="badge badge-short">공매도 진행중</span>';
-    else if (hasShort) out += '<span class="badge badge-short">공매도</span>';
+    if (t.shortPending) out += '<span class="badge badge-short">' + (inv ? '선매수 진행중' : '공매도 진행중') + '</span>';
+    else if (hasShort) out += '<span class="badge badge-short">' + (inv ? '선매수' : '공매도') + '</span>';
     return out ? '<span class="badges">' + out + '</span>' : '';
   }
-  function guideSummaryText(cfg) {
+  function guideSummaryText(cfg, cur) {
     var n = clampNum(Math.round(Number(cfg.splits)) || 1, 1, 50);
     var diffStr = signedNum(cfg.diff, cfg.diffUnit === 'pct' ? 3 : 2) + (cfg.diffUnit === 'pct' ? '%' : '원');
-    var profitStr = signedNum(cfg.profit, cfg.profitUnit === 'pct' ? 3 : 2) + (cfg.profitUnit === 'pct' ? '%' : '원');
+    var inv = !!(cur && cur.inverse);
+    // 역방향은 목표 재매수가가 평균 매도가보다 'profit만큼 내려간' 가격이라 부호를 뒤집어 보여 줍니다(예: 목표 재매수 −10.00원).
+    var profitStr = signedNum(inv ? -cfg.profit : cfg.profit, cfg.profitUnit === 'pct' ? 3 : 2) + (cfg.profitUnit === 'pct' ? '%' : '원');
+    if (inv) return n + '회 · 기준 ' + fmtRate(cfg.base) + ' · 다음 매도 ' + diffStr + ' · 목표 재매수 ' + profitStr;
     return n + '회 · 기준 ' + fmtRate(cfg.base) + ' · 간격 ' + diffStr + ' · 목표 ' + profitStr;
   }
   function guideRowHtml(r, cur) {
+    var l3 = cur.inverse
+      ? '누적 평균 매도가 ' + fmtRate(r.avg) + ' · 목표 재매수 ' + fmtRate(r.target)
+      : '누적 평단 ' + fmtRate(r.avg) + ' · 목표 매도 ' + fmtRate(r.target);
     return '<div class="guide-row">' +
       '<div class="guide-info">' +
         '<div class="guide-l1">' + r.i + '회차 <span class="quiet small">' + fmtRate(r.rate) + '</span></div>' +
         '<div class="guide-l2">' + fmtWon(r.alloc) + ' · ' + fmtFx(r.fx, cur) + '</div>' +
-        '<div class="guide-l3 quiet">누적 평단 ' + fmtRate(r.avg) + ' · 목표 매도 ' + fmtRate(r.target) + '</div>' +
+        '<div class="guide-l3 quiet">' + l3 + '</div>' +
       '</div>' +
       '<button type="button" class="btn subtle guide-add" data-plan-add="' + r.i + '">등록</button>' +
     '</div>';
   }
-  // 가이드 설정으로 매수 환율에서 목표 매도가(+목표 수익폭)와 다음 매수가(+회차별 차이)를 계산합니다.
-  // 값이 없거나 0이면 NaN → 화면에서 '—'로 표시합니다.
-  function guideTargets(rate, cfg) {
+  // 가이드 설정으로 목표 권역을 계산합니다.
+  //  · 일반:  목표(target) = 매수 환율 + 목표 수익폭 → 목표 매도가 / 다음(next) = 매수 환율 + 회차별 차이 → 다음 매수가
+  //  · 역방향: 목표(target) = 매도 환율 − 목표 수익폭 → 목표 재매수가 / 다음(next) = 매도 환율 + 회차별 차이 → 다음 매도가
+  // 값이 없거나 0이면 NaN → 화면에서 '—'로 표시합니다. (sell = 위쪽 선, buy = 아래쪽 선 — 역방향에서는 sell=다음 매도가, buy=목표 재매수가)
+  function guideTargets(rate, cfg, cur) {
     var r = Number(rate);
-    var out = { sell: NaN, buy: NaN };
+    var inv = !!(cur && cur.inverse);
+    var out = { sell: NaN, buy: NaN, target: NaN, next: NaN, inverse: inv };
     if (!(r > 0) || !cfg) return out;
     var profit = Number(cfg.profit);
+    var diff = Number(cfg.diff);
+    if (inv) {
+      if (Number.isFinite(profit) && profit !== 0) {
+        var rebuy = cfg.profitUnit === 'pct' ? r * (1 - profit / 100) : r - profit;
+        out.target = rebuy > 0 ? rnd(rebuy, 2) : NaN;
+        out.buy = out.target;
+      }
+      if (Number.isFinite(diff) && diff !== 0) {
+        var nextSell = cfg.diffUnit === 'pct' ? r * (1 + diff / 100) : r + diff;
+        out.next = nextSell > 0 ? rnd(nextSell, 2) : NaN;
+        out.sell = out.next;
+      }
+      return out;
+    }
     if (Number.isFinite(profit) && profit !== 0) {
       var sell = cfg.profitUnit === 'pct' ? r * (1 + profit / 100) : r + profit;
-      out.sell = sell > 0 ? rnd(sell, 2) : NaN;
+      out.target = sell > 0 ? rnd(sell, 2) : NaN;
+      out.sell = out.target;
     }
-    var diff = Number(cfg.diff);
     if (Number.isFinite(diff) && diff !== 0) {
       var buy = cfg.diffUnit === 'pct' ? r * (1 + diff / 100) : r + diff;
-      out.buy = buy > 0 ? rnd(buy, 2) : NaN;
+      out.next = buy > 0 ? rnd(buy, 2) : NaN;
+      out.buy = out.next;
     }
     return out;
   }
@@ -2148,49 +2260,57 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function activeRowHtml(t, cur, cfg) {
     var m = tradeMetrics(t, cur, cfg);
+    var inv = !!cur.inverse;
     var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
     var sp = t.shortPending || null;
     var rateCell, targetCell;
     if (sp) {
-      rateCell = '<span class="trade-cell"><span class="k">목표 매수 환율</span><span class="v">' + fmtRate(sp.rebuyRate) + '</span><span class="small quiet">공매도 ' + fmtRate(sp.shortRate) + '</span></span>';
-      var pendProfit = rnd(sp.shortRate - sp.rebuyRate, 2);
+      // 역방향의 선매수: 낮게 사둔 뒤 높은 목표 매도 환율에 파는 2단계
+      var spLabel = inv ? '목표 매도 환율' : '목표 매수 환율';
+      var spSmall = inv ? '선매수 ' + fmtRate(sp.shortRate) : '공매도 ' + fmtRate(sp.shortRate);
+      rateCell = '<span class="trade-cell"><span class="k">' + spLabel + '</span><span class="v">' + fmtRate(sp.rebuyRate) + '</span><span class="small quiet">' + spSmall + '</span></span>';
+      var pendProfit = inv ? rnd(sp.rebuyRate - sp.shortRate, 2) : rnd(sp.shortRate - sp.rebuyRate, 2);
       targetCell = targetCellHtml(targetLineHtml('예상 환차익', '<span class="' + pnlClass(pendProfit) + '">' + fmtSignedRate(pendProfit) + '</span>'), '');
     } else {
       var rateLine = fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : '');
-      rateCell = '<span class="trade-cell"><span class="k">매수 환율</span><span class="v">' + rateLine + '</span></span>';
-      var tg = guideTargets(t.rate, cfg);
-      targetCell = targetCellHtml(targetLineHtml('목표 매도가', fmtRate(tg.sell)), targetLineHtml('다음 매수가', fmtRate(tg.buy)));
+      rateCell = '<span class="trade-cell"><span class="k">' + (inv ? '매도 환율' : '매수 환율') + '</span><span class="v">' + rateLine + '</span></span>';
+      var tg = guideTargets(t.rate, cfg, cur);
+      targetCell = inv
+        ? targetCellHtml(targetLineHtml('목표 재매수가', fmtRate(tg.target)), targetLineHtml('다음 매도가', fmtRate(tg.next)))
+        : targetCellHtml(targetLineHtml('목표 매도가', fmtRate(tg.target)), targetLineHtml('다음 매수가', fmtRate(tg.next)));
     }
     var fxSub = (t.stockFx || 0) > 1e-9 ? '<span class="small quiet">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : '';
     return '<button type="button" class="trade-row' + (sp ? ' is-shorting' : '') + '" data-open-active="' + esc(t.id) + '">' +
       '<span class="trade-top">' +
         '<span class="trade-date">' + dateDot(t.date) + '</span>' +
-        tradeBadgesHtml(t) +
+        tradeBadgesHtml(t, cur) +
         '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</span>' +
       '<span class="trade-grid trade-grid-3">' +
         rateCell +
-        '<span class="trade-cell"><span class="k">보유 외화</span><span class="v">' + fxCopyHtml(t.fx, cur) + '</span>' + fxSub + '</span>' +
-        '<span class="trade-cell"><span class="k">매입 원화</span><span class="v">' + fmtWon(m.cost) + '</span></span>' +
+        '<span class="trade-cell"><span class="k">' + (inv ? '매도 외화' : '보유 외화') + '</span><span class="v">' + fxCopyHtml(t.fx, cur) + '</span>' + fxSub + '</span>' +
+        '<span class="trade-cell"><span class="k">' + (inv ? '확보 원화' : '매입 원화') + '</span><span class="v">' + fmtWon(m.cost) + '</span></span>' +
         '<span class="trade-cell"><span class="k">평가 손익</span><span class="v ' + pnlClass(m.pnl) + '">' + fmtSignedWon(m.pnl) + ' <span class="small">(' + fmtPct(m.pnlPct) + ')</span></span></span>' +
         targetCell +
       '</span>' +
     '</button>';
   }
   function doneRowHtml(d, cur) {
-    var badges = d.partial ? '<span class="badges"><span class="badge">분할 매도</span></span>' : '';
-    var buySub = d.date ? '<span class="small quiet">매수 ' + dateDot(d.date) + '</span>' : '';
+    var inv = !!cur.inverse;
+    var badges = d.partial ? '<span class="badges"><span class="badge">' + (inv ? '분할 재매수' : '분할 매도') + '</span></span>' : '';
+    var buySub = d.date ? '<span class="small quiet">' + (inv ? '매도 ' : '매수 ') + dateDot(d.date) + '</span>' : '';
     var diff = (Number(d.sellRate) || 0) - (Number(d.buyRate) || 0);
     var diffPct = Number(d.buyRate) > 0 ? diff / Number(d.buyRate) * 100 : 0;
-    var rateSub = '<span class="small ' + pnlClass(diff) + '">환율 ' + fmtSignedRate(diff) + ' (' + fmtPct(diffPct) + ')</span>';
+    // 역방향은 환율이 내려갈수록 수익이므로 색상 기준을 뒤집습니다.
+    var rateSub = '<span class="small ' + pnlClass(inv ? -diff : diff) + '">환율 ' + fmtSignedRate(diff) + ' (' + fmtPct(diffPct) + ')</span>';
     return '<button type="button" class="trade-row" data-open-done="' + esc(d.id) + '">' +
       '<span class="trade-top">' +
         '<span class="trade-date">완료일 ' + dateDot(d.sellDate) + '</span>' + badges +
         '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</span>' +
       '<span class="trade-grid">' +
-        '<span class="trade-cell"><span class="k">매수가</span><span class="v">' + fmtRate(d.buyRate) + '</span>' + buySub + '</span>' +
-        '<span class="trade-cell"><span class="k">매도가</span><span class="v">' + fmtRate(d.sellRate) + '</span>' + rateSub + '</span>' +
+        '<span class="trade-cell"><span class="k">' + (inv ? '매도가' : '매수가') + '</span><span class="v">' + fmtRate(d.buyRate) + '</span>' + buySub + '</span>' +
+        '<span class="trade-cell"><span class="k">' + (inv ? '재매수가' : '매도가') + '</span><span class="v">' + fmtRate(d.sellRate) + '</span>' + rateSub + '</span>' +
         '<span class="trade-cell"><span class="k">수량</span><span class="v">' + fmtFx(d.fx, cur) + '</span></span>' +
         '<span class="trade-cell"><span class="k">확정 손익</span><span class="v ' + pnlClass(d.pnl) + '">' + fmtSignedWon(d.pnl) + ' <span class="small">(' + fmtPct(d.pnlPct) + ')</span></span></span>' +
       '</span>' +
@@ -2198,17 +2318,23 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function historyHtml(history, cur) {
     if (!history || !history.length) return '<div class="empty">거래 이력이 없어요.</div>';
-    var names = { buy: '매수', short: '공매도', partial_sell: '분할 매도', sell: '매도', stock_buy: '주식 매수', stock_sell: '주식 매도' };
+    var inv = !!(cur && cur.inverse);
+    var names = inv
+      ? { buy: '매도', short: '선매수', partial_sell: '분할 재매수', sell: '재매수 (청산)', stock_buy: '주식 매수', stock_sell: '주식 매도' }
+      : { buy: '매수', short: '공매도', partial_sell: '분할 매도', sell: '매도', stock_buy: '주식 매수', stock_sell: '주식 매도' };
     return '<div class="hist-list">' + history.map(function (h) {
       var detail = '';
       if (h.type === 'buy') {
         detail = fmtRate(h.rate) + ' × ' + fmtFx(h.fx, cur) + ' = ' + fmtWon(Number.isFinite(Number(h.won)) ? Number(h.won) : h.fx / cur.unit * h.rate) +
           (h.memo ? '<br><span class="quiet">메모: ' + esc(h.memo) + '</span>' : '');
       } else if (h.type === 'short') {
-        detail = '공매도 ' + fmtRate(h.shortRate) + ' → 재매수 ' + fmtRate(h.rebuyRate) +
-          '<br>환차익 <span class="' + pnlClass(h.unitProfit) + '">' + fmtSignedRate(h.unitProfit) + '</span> · 평단 ' + fmtRate(h.beforeRate) + ' → ' + fmtRate(h.afterRate);
+        detail = inv
+          ? '선매수 ' + fmtRate(h.shortRate) + ' → 매도 ' + fmtRate(h.rebuyRate) +
+            '<br>환차익 <span class="' + pnlClass(h.unitProfit) + '">' + fmtSignedRate(h.unitProfit) + '</span> · 평단 ' + fmtRate(h.beforeRate) + ' → ' + fmtRate(h.afterRate)
+          : '공매도 ' + fmtRate(h.shortRate) + ' → 재매수 ' + fmtRate(h.rebuyRate) +
+            '<br>환차익 <span class="' + pnlClass(h.unitProfit) + '">' + fmtSignedRate(h.unitProfit) + '</span> · 평단 ' + fmtRate(h.beforeRate) + ' → ' + fmtRate(h.afterRate);
       } else if (h.type === 'partial_sell' || h.type === 'sell') {
-        detail = fmtFx(h.fx, cur) + ' × ' + fmtRate(h.rate) + ' = ' + fmtWon(h.proceeds) +
+        detail = (inv ? '재매수 ' : '') + fmtFx(h.fx, cur) + ' × ' + fmtRate(h.rate) + ' = ' + fmtWon(h.proceeds) +
           '<br>손익 <span class="' + pnlClass(h.pnl) + '">' + fmtSignedWon(h.pnl) + ' (' + fmtPct(h.pnlPct) + ')</span>';
       } else if (h.type === 'stock_buy') {
         detail = '주식 매수로 잠금 · ' + fmtFx(h.fx, cur);
@@ -2254,8 +2380,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
       : '토스환율이 더 낮음 (꺼짐) · 알림 간격 매도 +0.5원 / 매수 +0.5원');
   }
   function renderTabs() {
-    var pairs = [[els.curUsd, state.cur === 'usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
+    var pairs = [[els.curUsd, state.cur === 'usd'], [els.curKrwUsd, state.cur === 'krw_usd'], [els.curJpy, state.cur === 'jpy'], [els.tabStatus, state.tab === 'status'], [els.tabActive, state.tab === 'active'], [els.tabDone, state.tab === 'done']];
     pairs.forEach(function (p) {
+      if (!p[0]) return;
       p[0].classList.toggle('active', p[1]);
       p[0].setAttribute('aria-selected', p[1] ? 'true' : 'false');
     });
@@ -2264,13 +2391,13 @@ function renderDoneTab_(book, cur, dones, stamp) {
     els.paneDone.hidden = state.tab !== 'done';
   }
   function renderAllocOutputs(st, cur) {
-    els.allocTotalLabel.textContent = '보유 ' + fmtFx(st.totalFx, cur);
+    els.allocTotalLabel.textContent = (cur.inverse ? '매도 ' : '보유 ') + fmtFx(st.totalFx, cur);
     els.allocStock.textContent = fmtFx(st.stockFx, cur);
     els.allocRest.textContent = fmtFx(st.unclassified, cur);
     els.allocRest.classList.toggle('warn', st.unclassified < -1e-9);
     if (st.unclassified < -1e-9) {
       els.allocWarn.hidden = false;
-      els.allocWarn.textContent = '보유 외화(' + fmtFx(st.totalFx, cur) + ')보다 ' + fmtFx(-st.unclassified, cur) + ' 많이 입력했어요. 현금·전신환 입력을 확인해 주세요.';
+      els.allocWarn.textContent = (cur.inverse ? '매도 외화(' : '보유 외화(') + fmtFx(st.totalFx, cur) + ')보다 ' + fmtFx(-st.unclassified, cur) + ' 많이 입력했어요. 현금·전신환 입력을 확인해 주세요.';
     } else {
       els.allocWarn.hidden = true;
       els.allocWarn.textContent = '';
@@ -2283,19 +2410,28 @@ function renderDoneTab_(book, cur, dones, stamp) {
   }
   function renderStatus(s) {
     var cur = CUR[state.cur], cfg = s.cfg, st = calcStats(s, state.doneFrom, state.doneTo);
-    els.heroTitle.textContent = cur.name + ' 투자 현황';
-    els.heroSub.textContent = cur.short + ' · 현재 환율 ' + fmtRate(cfg.rate) + ' · 평가 환율 ' + fmtRate(st.evalRate);
+    var inv = !!cur.inverse;
+    els.heroTitle.textContent = inv ? '원화투자 (USD) 현황' : cur.name + ' 투자 현황';
+    els.heroSub.textContent = cur.short + ' · 현재 환율 ' + fmtRate(cfg.rate) + (inv ? ' · 평가 재매수 환율 ' : ' · 평가 환율 ') + fmtRate(st.evalRate);
     renderRateChip(cur, cfg);
     if (!(st.totalFx > 0)) {
       els.heroBig.textContent = '—';
       els.heroBigUnit.textContent = '';
       els.heroBig.className = '';
-      els.heroPnlSub.textContent = '매수를 등록하면 현재 환율 기준 평가손익이 표시됩니다.';
+      els.heroPnlSub.textContent = inv ? '매도(원화 매수)를 등록하면 현재 환율 기준 평가손익이 표시됩니다.' : '매수를 등록하면 현재 환율 기준 평가손익이 표시됩니다.';
+      if (els.heroUsdGain) els.heroUsdGain.hidden = true;
     } else {
       els.heroBig.textContent = signedInt(st.pnl);
       els.heroBigUnit.textContent = '원';
       els.heroBig.className = pnlClass(st.pnl);
-      els.heroPnlSub.textContent = '시드 대비 평가 수익률 ' + (st.pnlPct === null ? '—' : fmtPct(st.pnlPct)) + ' · 평가 환율 ' + fmtRate(st.evalRate) + ' 기준';
+      els.heroPnlSub.textContent = '시드 대비 평가 수익률 ' + (st.pnlPct === null ? '—' : fmtPct(st.pnlPct)) + (inv ? ' · 평가 재매수 환율 ' : ' · 평가 환율 ') + fmtRate(st.evalRate) + ' 기준';
+      if (inv && els.heroUsdGain) {
+        var ug = st.usdGain;
+        els.heroUsdGain.hidden = false;
+        els.heroUsdGain.textContent = '재매수 환산 ' + fmtFx(st.rebuyFx, cur) + ' (' + (ug > 0 ? '+' : ug < 0 ? '−' : '') + fmtFx(Math.abs(ug), cur) + ') · 매도한 달러 ' + fmtFx(st.totalFx, cur);
+      } else if (els.heroUsdGain) {
+        els.heroUsdGain.hidden = true;
+      }
     }
     els.heroFx.textContent = fmtFx(st.totalFx, cur);
     els.heroCost.textContent = fmtWon(st.totalCost);
@@ -2358,7 +2494,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var cur = CUR[state.cur], cfg = s.cfg;
     els.guideBody.hidden = !state.guideOpen;
     els.guideToggle.setAttribute('aria-expanded', state.guideOpen ? 'true' : 'false');
-    els.guideSummary.textContent = guideSummaryText(cfg);
+    els.guideSummary.textContent = guideSummaryText(cfg, cur);
     els.guideList.innerHTML = planRounds(cfg, cur).map(function (r) { return guideRowHtml(r, cur); }).join('');
     var actives = Object.keys(s.actives).map(function (id) { return s.actives[id]; });
     actives.sort(function (a, b) {
@@ -2368,7 +2504,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     });
     els.activeSub.textContent = '진행 중 ' + actives.length + '건';
     if (!actives.length) {
-      els.activeList.innerHTML = '<div class="empty">진행 중인 거래가 없어요.<br>위의 매수 등록이나 분할 매수 가이드에서 거래를 추가해 보세요.</div>';
+      els.activeList.innerHTML = cur.inverse
+        ? '<div class="empty">진행 중인 거래가 없어요.<br>위의 매도 등록이나 분할 매도 가이드에서 거래를 추가해 보세요.</div>'
+        : '<div class="empty">진행 중인 거래가 없어요.<br>위의 매수 등록이나 분할 매수 가이드에서 거래를 추가해 보세요.</div>';
     } else {
       els.activeList.innerHTML = actives.map(function (t) { return activeRowHtml(t, cur, cfg); }).join('');
     }
@@ -2379,7 +2517,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     list.sort(compareDoneDesc);
     els.doneListSub.textContent = '완료 ' + list.length + '건';
     if (!list.length) {
-      els.doneList.innerHTML = '<div class="empty">완료된 거래가 없어요.<br>진행 중 거래를 매도하면 여기에 기록됩니다.</div>';
+      els.doneList.innerHTML = cur.inverse
+        ? '<div class="empty">완료된 거래가 없어요.<br>진행 중 거래를 재매수하면 여기에 기록됩니다.</div>'
+        : '<div class="empty">완료된 거래가 없어요.<br>진행 중 거래를 매도하면 여기에 기록됩니다.</div>';
     } else {
       els.doneList.innerHTML = list.map(function (d) { return doneRowHtml(d, cur); }).join('');
     }
@@ -2391,8 +2531,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
     renderActive(s);
     renderDone(s);
   }
+  var GUIDE_NOTE_NORMAL = '회차별 차이가 음수면 회차마다 매수 환율이 그만큼 낮아집니다(예: -5원 → 1,333 · 1,328 · 1,323…). 원/% 전환 시 1회차 기준 환율로 환산합니다. 각 회차의 <b>등록</b>을 누르면 바로 투자 진행 중 거래로 추가됩니다.';
+  var GUIDE_NOTE_INVERSE = '역방향(원화 매수) 가이드입니다. 회차별 차이(다음 매도가 간격)가 양수면 회차마다 매도 환율이 그만큼 높아집니다(예: 다음 매도가 +5원 → 1,333 · 1,338 · 1,343…). 목표 수익폭은 누적 평균 매도가에서 내려갈 목표 재매수가 폭입니다(예: 다음 매도가 +3원 / 목표 재매수가 -3원). 원/% 전환 시 1회차 기준 환율로 환산합니다. 각 회차의 <b>등록</b>을 누르면 바로 투자 진행 중 거래로 추가됩니다.';
   function populateInputs(s) {
     var cur = CUR[state.cur], cfg = s.cfg, alloc = s.alloc;
+    var inv = !!cur.inverse;
     els.gSeed.value = fmtInt(cfg.seed);
     els.gSplits.value = String(cfg.splits);
     els.gBase.value = fmtNum(cfg.base, 2);
@@ -2403,6 +2546,18 @@ function renderDoneTab_(book, cur, dones, stamp) {
     setSegBtn(els.gProfitWon, cfg.profitUnit === 'won');
     setSegBtn(els.gProfitPct, cfg.profitUnit === 'pct');
     els.lblGBase.textContent = '1회차 기준 환율 (원 / ' + cur.basis + ')';
+    // 통화별 라벨: 역방향(원화투자)은 매도 진입 → 재매수 청산 용어를 씁니다.
+    if (els.guideTitle) els.guideTitle.textContent = inv ? '분할 매도 가이드' : '분할 매수 가이드';
+    if (els.lblGDiff) els.lblGDiff.textContent = inv ? '다음 매도가 간격' : '회차별 차이';
+    if (els.lblGProfit) els.lblGProfit.textContent = inv ? '목표 재매수 수익폭' : '목표 수익폭';
+    if (els.gDiff) els.gDiff.placeholder = inv ? '+5' : '-5';
+    if (els.gProfit) els.gProfit.placeholder = inv ? '10' : '10';
+    if (els.guideNote) els.guideNote.innerHTML = inv ? GUIDE_NOTE_INVERSE : GUIDE_NOTE_NORMAL;
+    if (els.guideCard) els.guideCard.setAttribute('aria-label', inv ? '분할 매도 가이드' : '분할 매수 가이드');
+    if (els.addBuyBtnLabel) els.addBuyBtnLabel.textContent = inv ? '매도 등록 (원화 매수)' : '매수 등록';
+    if (els.heroFxLabel) els.heroFxLabel.textContent = inv ? '매도 외화' : '보유 외화';
+    if (els.heroCostLabel) els.heroCostLabel.textContent = inv ? '확보 원화' : '총 매입 원화';
+    if (els.heroAvgLabel) els.heroAvgLabel.textContent = inv ? '평균 매도 단가' : '평균 매수 단가';
     els.allocCash.value = alloc.cash ? fmtNum(alloc.cash, cur.decimals) : '0';
     els.allocWire.value = alloc.wire ? fmtNum(alloc.wire, cur.decimals) : '0';
     els.allocCashUnit.textContent = cur.short;
@@ -2482,7 +2637,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
 
   /* ---------- live fx rates ---------- */
   function liveRateFor(code) {
-    var v = code === 'usd' ? fxLive.usd : code === 'jpy' ? fxLive.jpy : 0;
+    var v = code === 'usd' ? fxLive.usd : code === 'krw_usd' ? fxLive.usd : code === 'jpy' ? fxLive.jpy : 0;
     return v > 0 ? v : 0;
   }
   function isLiveRateApplied(code, cfg) {
@@ -2603,7 +2758,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
   // 실시간 환율을 cfg.rate에 조용히 반영합니다. lsSetRaw만 사용하므로 Google Sheets doPost(scheduleSyncPush)를 부르지 않습니다.
   function applyLiveRates() {
     var changed = false;
-    [['usd', fxLive.usd], ['jpy', fxLive.jpy]].forEach(function (pair) {
+    // 원화투자 (krw_usd)는 달러(usd)와 같은 하나은행 USD/KRW 실시간 환율을 공유합니다.
+    [['usd', fxLive.usd], ['krw_usd', fxLive.usd], ['jpy', fxLive.jpy]].forEach(function (pair) {
       var code = pair[0], rate = Number(pair[1]);
       if (!(rate > 0)) return;
       var cfg = loadCfg(code);
@@ -3084,10 +3240,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
   /* ---------- sheet builders ---------- */
   function buildSettings() {
     var cur = CUR[state.cur], cfg = loadCfg(state.cur);
+    var inv = !!cur.inverse;
     function inp(id, v, dec) {
       return '<div class="field"><div class="field-head"><label for="' + id + '">' + v[1] + '</label></div><div class="control"><input class="num" id="' + id + '" type="text" inputmode="' + (dec ? 'decimal' : 'numeric') + '" autocomplete="off" value="' + v[0] + '"></div></div>';
     }
-    return sheetHead('환율·시드 설정', cur.short + ' · ' + cur.basis + ' 기준 · 통화별로 따로 저장됩니다') +
+    return sheetHead('환율·시드 설정', (inv ? '원화투자 (USD)' : cur.short) + ' · ' + cur.basis + ' 기준 · 통화별로 따로 저장됩니다') +
       '<div class="sheet-fields">' +
         inp('setRate', [String(cfg.rate), '현재 환율 (원 / ' + cur.basis + ')'], 1) +
         inp('setSeed', [String(cfg.seed), '전체 시드금액 (원)'], 0) +
@@ -3103,7 +3260,10 @@ function renderDoneTab_(book, cur, dones, stamp) {
         '<button type="button" class="chip' + (cfg.spread === 1 && cfg.waiver === 95 ? ' active' : '') + '" data-action="preset-kiwoom">스프레드 1% · 우대 95%</button>' +
       '</div>' +
       '<div class="preview" id="setPreview"></div>' +
-      '<p class="form-note">평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다. 현재 환율은 페이지를 열거나 통화를 바꿀 때 하나은행 고시환율로 자동 갱신되며(하나은행 조회 실패 시 시장 환율 API로 대체, 3분 이내 캐시 재사용), 여기서 직접 수정한 값이 저장된 뒤에는 다음 자동 갱신 전까지 그 값으로 계산합니다.</p>' +
+      '<p class="form-note">' + (inv
+        ? '평가 재매수 환율 = 현재 환율 ÷ ((1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%)))<br>평가 손익은 이 평가 재매수 환율로, 실제 재매수·분할 재매수 손익은 입력한 청산 환율로 계산합니다.'
+        : '평가 환율 = 현재 환율 × (1 − 스프레드%) × (1 − 1.5% × (1 − 우대율%))<br>평가 손익은 이 평가 환율로, 실제 매도·분할 매도 손익은 입력한 매도 환율로 계산합니다.') +
+        ' 현재 환율은 페이지를 열거나 통화를 바꿀 때 하나은행 고시환율로 자동 갱신되며(하나은행 조회 실패 시 시장 환율 API로 대체, 3분 이내 캐시 재사용), 여기서 직접 수정한 값이 저장된 뒤에는 다음 자동 갱신 전까지 그 값으로 계산합니다.</p>' +
       '<div class="sync-section">' +
         '<div class="section-label" style="margin-top:0;">구글 시트 동기화</div>' +
         '<div class="sync-status" id="syncStatusText" data-state="off"></div>' +
@@ -3128,17 +3288,20 @@ function renderDoneTab_(book, cur, dones, stamp) {
 
   function buildAddBuy() {
     var cur = CUR[state.cur], d = state.sheet;
+    var inv = !!cur.inverse;
     var unit = d.amountUnit === 'won' ? 'won' : 'fx';
-    var amtLabel = unit === 'won' ? '매수 원화 (원)' : '매수 외화 (' + cur.short + ')';
-    var ph = unit === 'won' ? '1,000,000' : (cur.code === 'usd' ? '750.19' : '121,802');
+    var amtLabel = unit === 'won' ? (inv ? '매도 원화 금액 (원)' : '매수 원화 (원)') : (inv ? '매도 외화 (' + cur.short + ')' : '매수 외화 (' + cur.short + ')');
+    var ph = unit === 'won' ? '1,000,000' : (cur.decimals === 2 ? '750.19' : '121,802');
     var cfg = loadCfg(state.cur), roundWon = guideRoundWon(cfg);
+    var roundName = inv ? '매도 원화' : '매수 원화';
+    var amtWord = inv ? '매도' : '매수';
     var note = unit === 'won'
-      ? (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>이 자동으로 채워집니다. 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 1회 매수 원화가 자동으로 채워집니다.')
-      : (roundWon > 0 ? '가이드 1회 매수 원화(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>을 매수 환율로 나눈 값이 <b>매수 외화</b>에 자동으로 채워집니다. 매수 환율을 바꾸면 다시 계산되고, 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 매수 환율에 맞춰 <b>매수 외화</b>가 자동으로 채워집니다.');
-    return sheetHead(cur.name + ' 매수 등록', cur.short + ' · 현재 환율을 기준으로 기록합니다') +
+      ? (roundWon > 0 ? '가이드 1회 ' + roundName + '(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>이 자동으로 채워집니다. 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 1회 ' + roundName + '가 자동으로 채워집니다.')
+      : (roundWon > 0 ? '가이드 1회 ' + roundName + '(시드 ÷ 분할 횟수) <b>' + fmtWon(roundWon) + '</b>을 ' + amtWord + ' 환율로 나눈 값이 <b>' + amtWord + ' 외화</b>에 자동으로 채워집니다. ' + amtWord + ' 환율을 바꾸면 다시 계산되고, 금액은 직접 수정할 수 있습니다.' : '가이드의 시드금액과 분할 횟수를 입력하면 ' + amtWord + ' 환율에 맞춰 <b>' + amtWord + ' 외화</b>가 자동으로 채워집니다.');
+    return sheetHead(inv ? '매도 등록 (원화 매수)' : cur.name + ' 매수 등록', inv ? 'USD · 달러를 팔아 원화를 확보합니다 (역방향)' : cur.short + ' · 현재 환율을 기준으로 기록합니다') +
       '<form id="abForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
-          '<div class="field span2"><div class="field-head"><label for="abRate">매수 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="abRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abRate">' + amtWord + ' 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="abRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
           '<div class="field span2"><div class="field-head"><label for="abAmount" id="abAmountLabel">' + amtLabel + '</label></div><div class="control">' +
             '<input class="num" id="abAmount" type="text" inputmode="' + (unit === 'won' ? 'numeric' : 'decimal') + '" autocomplete="off" placeholder="' + ph + '" value="' + esc(d.amount) + '">' +
             '<div class="seg" role="group" aria-label="금액 입력 단위">' +
@@ -3146,8 +3309,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
               '<button type="button" class="' + (unit === 'won' ? 'active' : '') + '" data-action="ab-unit-won" aria-pressed="' + (unit === 'won') + '">원화</button>' +
             '</div>' +
           '</div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="abDate">매수일</label></div><div class="control"><input id="abDate" type="date" value="' + esc(d.date) + '"></div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="abMemo">메모 (선택)</label></div><div class="control"><input class="num" id="abMemo" type="text" autocomplete="off" placeholder="예: 1회차, 1,300원 지지선" value="' + esc(d.memo) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abDate">' + amtWord + '일</label></div><div class="control"><input id="abDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="abMemo">메모 (선택)</label></div><div class="control"><input class="num" id="abMemo" type="text" autocomplete="off" placeholder="' + (inv ? '예: 1회차, 1,340원 저항선' : '예: 1회차, 1,300원 지지선') + '" value="' + esc(d.memo) + '"></div></div>' +
         '</div>' +
         '<p class="form-note" id="abAutoNote">' + note + '</p>' +
         '<div class="preview" id="abPreview"></div>' +
@@ -3158,28 +3321,33 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function buildTradeDetail() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id];
     if (!t) return '';
+    var inv = !!cur.inverse;
     var m = tradeMetrics(t, cur, s.cfg);
     var hasShort = (t.history || []).some(function (h) { return h.type === 'short'; });
     var orig = rnd(t.rate + (t.shortTotal || 0), 2);
     var locked = isLocked(t);
     var sp = t.shortPending || null;
     var rows = '';
-    rows += kv('매수일', dateDot(t.date));
+    rows += kv(inv ? '매도일' : '매수일', dateDot(t.date));
     if (sp) {
-      var pendProfit = rnd(sp.shortRate - sp.rebuyRate, 2);
-      rows += kv('상태', '<span class="badge badge-short">공매도 진행중</span>');
-      rows += kv('공매도 환율', fmtRate(sp.shortRate));
-      rows += kv('목표 매수 환율', fmtRate(sp.rebuyRate) + (sp.date ? ' <span class="quiet small">' + dateDot(sp.date) + '</span>' : ''));
+      var pendProfit = inv ? rnd(sp.rebuyRate - sp.shortRate, 2) : rnd(sp.shortRate - sp.rebuyRate, 2);
+      rows += kv('상태', '<span class="badge badge-short">' + (inv ? '선매수 진행중' : '공매도 진행중') + '</span>');
+      rows += kv(inv ? '선매수 환율' : '공매도 환율', fmtRate(sp.shortRate));
+      rows += kv(inv ? '목표 매도 환율' : '목표 매수 환율', fmtRate(sp.rebuyRate) + (sp.date ? ' <span class="quiet small">' + dateDot(sp.date) + '</span>' : ''));
       rows += kv('예상 환차익', '<span class="' + pnlClass(pendProfit) + '">' + fmtSignedRate(pendProfit) + '</span>');
-      rows += kv('기존 매수 환율(평단)', fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : ''));
+      rows += kv('기존 ' + (inv ? '매도' : '매수') + ' 환율(평단)', fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : ''));
     } else {
-      rows += kv('매수 환율' + (hasShort ? ' (조정 평단)' : ''), fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : ''));
+      rows += kv((inv ? '매도 환율' : '매수 환율') + (hasShort ? ' (조정 평단)' : ''), fmtRate(t.rate) + (hasShort ? ' <span class="quiet small">(' + adjDelta(t.shortTotal || 0) + ')</span>' : ''));
     }
-    if (hasShort) rows += kv('최초 매수 환율', fmtRate(orig));
-    rows += kv('보유 외화', fmtFx(t.fx, cur) + ((t.stockFx || 0) > 1e-9 ? ' <span class="quiet small">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : ''));
-    rows += kv('매입 원화', fmtWon(m.cost));
+    if (hasShort) rows += kv('최초 ' + (inv ? '매도' : '매수') + ' 환율', fmtRate(orig));
+    rows += kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur) + ((t.stockFx || 0) > 1e-9 ? ' <span class="quiet small">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : ''));
+    rows += kv(inv ? '확보 원화' : '매입 원화', fmtWon(m.cost));
     rows += kv('현재 환율', fmtRate(s.cfg.rate));
-    rows += kv('평가 환율', fmtRate(m.evalRate) + ' <span class="quiet small">(스프레드 ' + fmtNum(s.cfg.spread, 2) + '% · 우대 ' + fmtNum(s.cfg.waiver, 2) + '%)</span>');
+    rows += kv(inv ? '평가 재매수 환율' : '평가 환율', fmtRate(m.evalRate) + ' <span class="quiet small">(스프레드 ' + fmtNum(s.cfg.spread, 2) + '% · 우대 ' + fmtNum(s.cfg.waiver, 2) + '%)</span>');
+    if (inv) {
+      rows += kv('재매수 환산', fmtFx(m.rebuyFx, cur) + ' <span class="quiet small">(' + (m.usdGain > 0 ? '+' : m.usdGain < 0 ? '−' : '') + fmtFx(Math.abs(m.usdGain), cur) + ')</span>');
+      rows += kv('USD 차익', '<span class="' + pnlClass(m.usdGain) + '">' + (m.usdGain > 0 ? '+' : m.usdGain < 0 ? '−' : '') + fmtFx(Math.abs(m.usdGain), cur) + '</span>');
+    }
     rows += '<div class="kv"><span class="k">평가 손익</span><span class="v ' + pnlClass(m.pnl) + '">' + fmtSignedWon(m.pnl) + ' <span class="small">(' + fmtPct(m.pnlPct) + ')</span></span></div>';
     if (t.memo) rows += kv('메모', esc(t.memo));
 
@@ -3187,20 +3355,20 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var actions;
     if (sp) {
       actions = '<div class="action-grid">' +
-        '<button type="button" class="btn primary" data-action="open-rebuy">매수</button>' +
-        '<button type="button" class="btn subtle" data-action="cancel-short">공매도 취소</button>' +
+        '<button type="button" class="btn primary" data-action="open-rebuy">' + (inv ? '매도' : '매수') + '</button>' +
+        '<button type="button" class="btn subtle" data-action="cancel-short">' + (inv ? '선매수 취소' : '공매도 취소') + '</button>' +
         '<button type="button" class="btn subtle" data-action="open-stock">주식 매수·매도</button>' +
       '</div>';
     } else {
       actions = '<div class="action-grid">' +
-        '<button type="button" class="btn primary" data-action="open-sell"' + dis + '>매도</button>' +
-        '<button type="button" class="btn subtle" data-action="open-partial"' + dis + '>분할 매도</button>' +
-        '<button type="button" class="btn subtle" data-action="open-short"' + dis + '>공매도</button>' +
+        '<button type="button" class="btn primary" data-action="open-sell"' + dis + '>' + (inv ? '재매수 (익절/청산)' : '매도') + '</button>' +
+        '<button type="button" class="btn subtle" data-action="open-partial"' + dis + '>' + (inv ? '분할 재매수' : '분할 매도') + '</button>' +
+        '<button type="button" class="btn subtle" data-action="open-short"' + dis + '>' + (inv ? '선매수' : '공매도') + '</button>' +
         '<button type="button" class="btn subtle action-wide" data-action="open-stock">주식 매수·매도</button>' +
       '</div>';
     }
     if (locked) {
-      actions += '<div class="lock-note"><svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg><span>주식으로 매수한 ' + fmtFx(t.stockFx, cur) + '이 있어 매도·분할 매도·공매도가 잠겨 있어요. 주식 매도로 현금화하면 풀립니다.</span></div>';
+      actions += '<div class="lock-note"><svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg><span>주식으로 매수한 ' + fmtFx(t.stockFx, cur) + '이 있어 ' + (inv ? '재매수·분할 재매수·선매수' : '매도·분할 매도·공매도') + '가 잠겨 있어요. 주식 매도로 현금화하면 풀립니다.</span></div>';
     }
     var confirmHtml;
     if (state.confirm === 'delete') {
@@ -3208,7 +3376,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     } else {
       confirmHtml = '<button type="button" class="btn ghost-danger delete-btn" data-action="ask-delete"><svg class="glyph" aria-hidden="true"><use href="#glyph-trash"></use></svg>삭제</button>';
     }
-    var badgeRow = tradeBadgesHtml(t);
+    var badgeRow = tradeBadgesHtml(t, cur);
     return sheetHead('세부 거래 내역', dateDot(t.date) + (t.memo ? ' · ' + esc(t.memo) : '')) +
       (badgeRow ? '<div class="badge-row">' + badgeRow + '</div>' : '') +
       '<div class="kv-list">' + rows + '</div>' +
@@ -3219,93 +3387,100 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function buildSellForm() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
     if (!t) return '';
-    return sheetHead('매도', '전액 매도하면 투자 완료 탭으로 이동합니다', true) +
+    var inv = !!cur.inverse;
+    return sheetHead(inv ? '재매수 (익절/청산)' : '매도', inv ? '전액 재매수하면 투자 완료 탭으로 이동합니다' : '전액 매도하면 투자 완료 탭으로 이동합니다', true) +
       '<div class="kv-list">' +
-        kv('보유 외화', fmtFx(t.fx, cur)) +
-        kv('매수 평단', fmtRate(t.rate)) +
-        kv('매입 원화', fmtWon(tradeCost(t, cur))) +
+        kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur)) +
+        kv(inv ? '매도 평단' : '매수 평단', fmtRate(t.rate)) +
+        kv(inv ? '확보 원화' : '매입 원화', fmtWon(tradeCost(t, cur))) +
       '</div>' +
       '<form id="sellForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
-          '<div class="field span2"><div class="field-head"><label for="sellRate">매도 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="sellRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="sellDate">매도일</label></div><div class="control"><input id="sellDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="sellRate">' + (inv ? '청산 환율 (원 / ' + cur.basis + ')' : '매도 환율 (원 / ' + cur.basis + ')') + '</label></div><div class="control"><input class="num" id="sellRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="sellDate">' + (inv ? '재매수일' : '매도일') + '</label></div><div class="control"><input id="sellDate" type="date" value="' + esc(d.date) + '"></div></div>' +
         '</div>' +
         '<div class="preview" id="sellPreview"></div>' +
-        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">매도 확정</button></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">' + (inv ? '재매수 확정' : '매도 확정') + '</button></div>' +
       '</form>';
   }
 
   function buildPartialForm() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
     if (!t) return '';
-    return sheetHead('분할 매도', '일부만 매도하고 남은 외화는 투자 진행 중에 유지합니다', true) +
+    var inv = !!cur.inverse;
+    return sheetHead(inv ? '분할 재매수' : '분할 매도', inv ? '일부만 재매수하고 남은 외화는 투자 진행 중에 유지합니다' : '일부만 매도하고 남은 외화는 투자 진행 중에 유지합니다', true) +
       '<div class="kv-list">' +
-        kv('보유 외화', fmtFx(t.fx, cur)) +
-        kv('매수 평단', fmtRate(t.rate)) +
-        kv('매입 원화', fmtWon(tradeCost(t, cur))) +
+        kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur)) +
+        kv(inv ? '매도 평단' : '매수 평단', fmtRate(t.rate)) +
+        kv(inv ? '확보 원화' : '매입 원화', fmtWon(tradeCost(t, cur))) +
       '</div>' +
       '<form id="partialForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
-          '<div class="field span2"><div class="field-head"><label for="psFx">매도 외화 (' + cur.short + ') <span class="quiet small">최대 ' + fmtFx(t.fx, cur) + '</span></label></div><div class="control"><input class="num" id="psFx" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.code === 'usd' ? '375.10' : '50,000') + '" value="' + esc(d.fx) + '"></div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="psRate">매도 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="psRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="psDate">매도일</label></div><div class="control"><input id="psDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="psFx">' + (inv ? '재매수 외화 (' + cur.short + ')' : '매도 외화 (' + cur.short + ')') + ' <span class="quiet small">최대 ' + fmtFx(t.fx, cur) + '</span></label></div><div class="control"><input class="num" id="psFx" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.decimals === 2 ? '375.10' : '50,000') + '" value="' + esc(d.fx) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="psRate">' + (inv ? '청산 환율 (원 / ' + cur.basis + ')' : '매도 환율 (원 / ' + cur.basis + ')') + '</label></div><div class="control"><input class="num" id="psRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="psDate">' + (inv ? '재매수일' : '매도일') + '</label></div><div class="control"><input id="psDate" type="date" value="' + esc(d.date) + '"></div></div>' +
         '</div>' +
         '<div class="preview" id="psPreview"></div>' +
-        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">분할 매도 확정</button></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">' + (inv ? '분할 재매수 확정' : '분할 매도 확정') + '</button></div>' +
       '</form>';
   }
 
   function buildShortForm() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
     if (!t) return '';
-    return sheetHead('공매도', '공매도 기록을 누르면 공매도 진행중으로 표시되고 목표 재매수 환율이 목표 매수 환율이 됩니다. 나중에 매수로 마무리하면 환차익만큼 평단가가 조정됩니다', true) +
+    var inv = !!cur.inverse;
+    return sheetHead(inv ? '선매수' : '공매도', inv
+      ? '선매수 기록을 누르면 선매수 진행중으로 표시되고 목표 매도 환율이 목표가가 됩니다. 나중에 매도로 마무리하면 환차익만큼 평균 매도가가 조정됩니다'
+      : '공매도 기록을 누르면 공매도 진행중으로 표시되고 목표 재매수 환율이 목표 매수 환율이 됩니다. 나중에 매수로 마무리하면 환차익만큼 평단가가 조정됩니다', true) +
       '<div class="kv-list">' +
-        kv('매수 평단', fmtRate(t.rate)) +
-        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv(inv ? '매도 평단' : '매수 평단', fmtRate(t.rate)) +
+        kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur)) +
       '</div>' +
       '<form id="shortForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
-          '<div class="field"><div class="field-head"><label for="shShort">공매도 환율 (원)</label></div><div class="control"><input class="num" id="shShort" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.shortRate) + '"></div></div>' +
-          '<div class="field"><div class="field-head"><label for="shRebuy">목표 재매수 환율 (원)</label></div><div class="control"><input class="num" id="shRebuy" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rebuyRate) + '"></div></div>' +
+          '<div class="field"><div class="field-head"><label for="shShort">' + (inv ? '선매수 환율 (원)' : '공매도 환율 (원)') + '</label></div><div class="control"><input class="num" id="shShort" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.shortRate) + '"></div></div>' +
+          '<div class="field"><div class="field-head"><label for="shRebuy">' + (inv ? '목표 매도 환율 (원)' : '목표 재매수 환율 (원)') + '</label></div><div class="control"><input class="num" id="shRebuy" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rebuyRate) + '"></div></div>' +
           '<div class="field span2"><div class="field-head"><label for="shDate">거래일</label></div><div class="control"><input id="shDate" type="date" value="' + esc(d.date) + '"></div></div>' +
         '</div>' +
         '<div class="preview" id="shortPreview"></div>' +
-        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">공매도 기록</button></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">' + (inv ? '선매수 기록' : '공매도 기록') + '</button></div>' +
       '</form>';
   }
 
   function buildRebuyForm() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
     if (!t || !t.shortPending) return '';
+    var inv = !!cur.inverse;
     var sp = t.shortPending;
-    return sheetHead('공매도 재매수', '매수 확정을 누르면 공매도 진행이 끝나고 기본 진행 중 거래로 돌아갑니다', true) +
+    return sheetHead(inv ? '선매수 마무리 (매도)' : '공매도 재매수', inv ? '매도 확정을 누르면 선매수 진행이 끝나고 기본 진행 중 거래로 돌아갑니다' : '매수 확정을 누르면 공매도 진행이 끝나고 기본 진행 중 거래로 돌아갑니다', true) +
       '<div class="kv-list">' +
-        kv('공매도 환율', fmtRate(sp.shortRate)) +
-        kv('목표 매수 환율', fmtRate(sp.rebuyRate)) +
-        kv('기존 매수 환율(평단)', fmtRate(t.rate)) +
-        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv(inv ? '선매수 환율' : '공매도 환율', fmtRate(sp.shortRate)) +
+        kv(inv ? '목표 매도 환율' : '목표 매수 환율', fmtRate(sp.rebuyRate)) +
+        kv(inv ? '기존 매도 환율(평단)' : '기존 매수 환율(평단)', fmtRate(t.rate)) +
+        kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur)) +
       '</div>' +
       '<form id="rebuyForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
-          '<div class="field span2"><div class="field-head"><label for="rbRate">매수 환율 (원 / ' + cur.basis + ')</label></div><div class="control"><input class="num" id="rbRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rebuyRate) + '"></div></div>' +
-          '<div class="field span2"><div class="field-head"><label for="rbDate">매수일</label></div><div class="control"><input id="rbDate" type="date" value="' + esc(d.date) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="rbRate">' + (inv ? '매도 환율 (원 / ' + cur.basis + ')' : '매수 환율 (원 / ' + cur.basis + ')') + '</label></div><div class="control"><input class="num" id="rbRate" type="text" inputmode="decimal" autocomplete="off" value="' + esc(d.rebuyRate) + '"></div></div>' +
+          '<div class="field span2"><div class="field-head"><label for="rbDate">' + (inv ? '매도일' : '매수일') + '</label></div><div class="control"><input id="rbDate" type="date" value="' + esc(d.date) + '"></div></div>' +
         '</div>' +
         '<div class="preview" id="rebuyPreview"></div>' +
-        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">매수 확정</button></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="sheet-back">취소</button><button type="submit" class="btn primary">' + (inv ? '매도 확정' : '매수 확정') + '</button></div>' +
       '</form>' +
-      '<button type="button" class="btn ghost-danger delete-btn" data-action="cancel-short">공매도 진행 취소</button>';
+      '<button type="button" class="btn ghost-danger delete-btn" data-action="cancel-short">' + (inv ? '선매수 진행 취소' : '공매도 진행 취소') + '</button>';
   }
 
   function buildStockForm() {
     var cur = CUR[state.cur], s = snap(state.cur), t = s.actives[state.sheet.id], d = state.sheet;
     if (!t) return '';
+    var inv = !!cur.inverse;
     var stockFx = t.stockFx || 0;
     var cashAvail = Math.max(0, rnd(t.fx - stockFx, cur.decimals));
     var mode = d.mode === 'sell' ? 'sell' : 'buy';
     var maxAmt = mode === 'sell' ? stockFx : cashAvail;
-    return sheetHead('주식 매수·매도', '주식으로 잠긴 외화는 매도·분할 매도·공매도가 잠깁니다', true) +
+    return sheetHead('주식 매수·매도', inv ? '주식으로 잠긴 외화는 재매수·분할 재매수·선매수가 잠깁니다' : '주식으로 잠긴 외화는 매도·분할 매도·공매도가 잠깁니다', true) +
       '<div class="kv-list">' +
-        kv('보유 외화', fmtFx(t.fx, cur)) +
+        kv(inv ? '매도 외화' : '보유 외화', fmtFx(t.fx, cur)) +
         kv('주식 보유', fmtFx(stockFx, cur)) +
         kv('현금화 가능', fmtFx(cashAvail, cur)) +
       '</div>' +
@@ -3316,7 +3491,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       '<form id="stockForm" class="sheet-form" novalidate>' +
         '<div class="sheet-fields">' +
           '<div class="field span2"><div class="field-head"><label for="stkAmount">' + (mode === 'sell' ? '주식 매도 금액' : '주식 매수 금액') + ' (' + cur.short + ') <span class="quiet small">최대 ' + fmtFx(maxAmt, cur) + '</span></label></div><div class="control">' +
-            '<input class="num" id="stkAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.code === 'usd' ? '200.00' : '20,000') + '" value="' + esc(d.amount) + '">' +
+            '<input class="num" id="stkAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (cur.decimals === 2 ? '200.00' : '20,000') + '" value="' + esc(d.amount) + '">' +
             '<button type="button" class="btn subtle" data-action="stock-all" style="flex:none;padding:0 14px;">전액</button>' +
           '</div></div>' +
         '</div>' +
@@ -3328,21 +3503,27 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function buildDoneDetail() {
     var cur = CUR[state.cur], s = snap(state.cur), d = s.dones[state.sheet.id];
     if (!d) return '';
+    var inv = !!cur.inverse;
     var rows = '';
-    rows += kv('매수일', dateDot(d.date));
-    rows += kv('매수가 (평단)', fmtRate(d.buyRate));
-    rows += kv('매도가', fmtRate(d.sellRate));
+    rows += kv(inv ? '매도일' : '매수일', dateDot(d.date));
+    rows += kv(inv ? '매도가 (평단)' : '매수가 (평단)', fmtRate(d.buyRate));
+    rows += kv(inv ? '재매수가 (청산)' : '매도가', fmtRate(d.sellRate));
     rows += kv('수량', fmtFx(d.fx, cur));
-    rows += kv('매입 원화', fmtWon(d.cost));
-    rows += kv('매도 금액', fmtWon(d.proceeds));
+    rows += kv(inv ? '확보 원화' : '매입 원화', fmtWon(d.cost));
+    rows += kv(inv ? '재매수 원화' : '매도 금액', fmtWon(d.proceeds));
+    if (inv) {
+      var rebuyFx = Number(d.sellRate) > 0 ? Number(d.fx) * Number(d.buyRate) / Number(d.sellRate) : NaN;
+      var usdGain = Number.isFinite(rebuyFx) ? rebuyFx - Number(d.fx) : NaN;
+      rows += kv('재매수 환산', fmtFx(rebuyFx, cur) + ' <span class="quiet small">(' + (usdGain > 0 ? '+' : usdGain < 0 ? '−' : '') + fmtFx(Math.abs(usdGain), cur) + ')</span>');
+    }
     rows += '<div class="kv"><span class="k">확정 손익</span><span class="v ' + pnlClass(d.pnl) + '">' + fmtSignedWon(d.pnl) + ' <span class="small">(' + fmtPct(d.pnlPct) + ')</span></span></div>';
     rows += kv('확정 수익률', '<span class="' + pnlClass(d.pnlPct) + '">' + fmtPct(d.pnlPct) + '</span>');
     rows += kv('완료일', dateDot(d.sellDate));
     if (d.memo) rows += kv('메모', esc(d.memo));
-    var badgeRow = '<div class="badge-row">' + (d.partial ? '<span class="badge">분할 매도</span>' : '<span class="badge">전액 매도</span>') + '</div>';
+    var badgeRow = '<div class="badge-row">' + (inv ? (d.partial ? '<span class="badge">분할 재매수</span>' : '<span class="badge">전액 재매수</span>') : (d.partial ? '<span class="badge">분할 매도</span>' : '<span class="badge">전액 매도</span>')) + '</div>';
     var actions;
     if (state.confirm === 'recover') {
-      actions = '<div class="confirm-bar"><div class="confirm-text">이 거래를 매도 이전(투자 진행 중) 상태로 되돌릴까요?</div><div class="confirm-actions"><button type="button" class="btn subtle" data-action="cancel-recover">취소</button><button type="button" class="btn primary" data-action="do-recover">복구</button></div></div>';
+      actions = '<div class="confirm-bar"><div class="confirm-text">' + (inv ? '이 거래를 재매수 이전(투자 진행 중) 상태로 되돌릴까요?' : '이 거래를 매도 이전(투자 진행 중) 상태로 되돌릴까요?') + '</div><div class="confirm-actions"><button type="button" class="btn subtle" data-action="cancel-recover">취소</button><button type="button" class="btn primary" data-action="do-recover">복구</button></div></div>';
     } else {
       actions = '<div class="sheet-actions"><button type="button" class="btn subtle" data-action="close-sheet">닫기</button><button type="button" class="btn primary" data-action="ask-recover"><svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>복구</button></div>';
     }
@@ -3384,77 +3565,86 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var st = state.sheet;
     if (!st) return;
     var cur = CUR[state.cur];
+    var inv = !!cur.inverse;
     if (st.kind === 'addBuy') {
       var ab = $('abPreview');
       if (!ab) return;
       var rate = toNum(st.rate), amount = toNum(st.amount);
-      if (!(rate > 0) || !(amount > 0)) { ab.innerHTML = hintHtml('환율과 금액을 입력하면 예상 매수 내역이 표시됩니다.'); return; }
+      if (!(rate > 0) || !(amount > 0)) { ab.innerHTML = hintHtml('환율과 금액을 입력하면 예상 ' + (inv ? '매도' : '매수') + ' 내역이 표시됩니다.'); return; }
       var fx, won;
       if (st.amountUnit === 'won') { won = Math.round(amount); fx = rnd(won / rate * cur.unit, cur.decimals); }
       else { fx = rnd(amount, cur.decimals); won = Math.round(fx / cur.unit * rate); }
-      if (!(fx > 0)) { ab.innerHTML = warnHtml('매수 금액이 너무 작아요.'); return; }
-      ab.innerHTML = pvRow('매수 외화', fmtFx(fx, cur)) + pvRow('매입 원화', fmtWon(won)) + pvRow('평균 매수 단가', fmtRate(won / (fx / cur.unit)));
+      if (!(fx > 0)) { ab.innerHTML = warnHtml(inv ? '매도 금액이 너무 작아요.' : '매수 금액이 너무 작아요.'); return; }
+      ab.innerHTML = pvRow(inv ? '매도 외화' : '매수 외화', fmtFx(fx, cur)) + pvRow(inv ? '확보 원화' : '매입 원화', fmtWon(won)) + pvRow(inv ? '평균 매도 단가' : '평균 매수 단가', fmtRate(won / (fx / cur.unit)));
     } else if (st.kind === 'sell') {
       var sp = $('sellPreview');
       if (!sp) return;
       var s = snap(state.cur), t = s.actives[st.id];
       if (!t) { sp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
       var sr = toNum(st.rate);
-      if (!(sr > 0)) { sp.innerHTML = hintHtml('매도 환율을 입력하면 예상 확정 손익이 표시됩니다.'); return; }
-      var cost = tradeCost(t, cur), proceeds = t.fx / cur.unit * sr, pnl = proceeds - cost, pct = cost > 0 ? pnl / cost * 100 : 0;
-      sp.innerHTML = pvRow('매도 금액', fmtWon(proceeds)) +
-        pvRow('예상 확정 손익', '<span class="' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(pct) + ')</span>');
+      if (!(sr > 0)) { sp.innerHTML = hintHtml((inv ? '청산 환율' : '매도 환율') + '을 입력하면 예상 확정 손익이 표시됩니다.'); return; }
+      var cost = tradeCost(t, cur), proceeds = t.fx / cur.unit * sr, pnl = sellTradePnl(cost, proceeds, cur), pct = cost > 0 ? pnl / cost * 100 : 0;
+      if (inv) {
+        var rebuyFx = sr > 0 ? cost / sr : NaN;
+        var usdGain = Number.isFinite(rebuyFx) ? rebuyFx - t.fx : NaN;
+        sp.innerHTML = pvRow('재매수 원화', fmtWon(proceeds)) +
+          pvRow('재매수 외화', fmtFx(rebuyFx, cur) + ' <span class="quiet small">(' + (usdGain > 0 ? '+' : usdGain < 0 ? '−' : '') + fmtFx(Math.abs(usdGain), cur) + ')</span>') +
+          pvRow('예상 확정 손익', '<span class="' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(pct) + ')</span>');
+      } else {
+        sp.innerHTML = pvRow('매도 금액', fmtWon(proceeds)) +
+          pvRow('예상 확정 손익', '<span class="' + pnlClass(pnl) + '">' + fmtSignedWon(pnl) + ' (' + fmtPct(pct) + ')</span>');
+      }
     } else if (st.kind === 'partial') {
       var pp = $('psPreview');
       if (!pp) return;
       var s2 = snap(state.cur), t2 = s2.actives[st.id];
       if (!t2) { pp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
       var amt = toNum(st.fx), pr = toNum(st.rate);
-      if (!(amt > 0)) { pp.innerHTML = hintHtml('매도할 외화 수량을 입력하면 예상 손익이 표시됩니다. 최대 ' + fmtFx(t2.fx, cur) + '.'); return; }
-      if (amt > t2.fx + 1e-6) { pp.innerHTML = warnHtml('보유 외화(' + fmtFx(t2.fx, cur) + ')보다 많이 매도할 수 없어요.'); return; }
-      if (!(pr > 0)) { pp.innerHTML = hintHtml('매도 환율을 입력해 주세요.'); return; }
+      if (!(amt > 0)) { pp.innerHTML = hintHtml((inv ? '재매수할 외화 수량' : '매도할 외화 수량') + '을 입력하면 예상 손익이 표시됩니다. 최대 ' + fmtFx(t2.fx, cur) + '.'); return; }
+      if (amt > t2.fx + 1e-6) { pp.innerHTML = warnHtml(inv ? '매도 외화(' + fmtFx(t2.fx, cur) + ')보다 많이 재매수할 수 없어요.' : '보유 외화(' + fmtFx(t2.fx, cur) + ')보다 많이 매도할 수 없어요.'); return; }
+      if (!(pr > 0)) { pp.innerHTML = hintHtml((inv ? '청산 환율' : '매도 환율') + '을 입력해 주세요.'); return; }
       var sellFx = rnd(amt, cur.decimals);
       if (sellFx >= t2.fx - 1e-6) {
-        var cAll = tradeCost(t2, cur), pAll = t2.fx / cur.unit * pr, pnlAll = pAll - cAll, pctAll = cAll > 0 ? pnlAll / cAll * 100 : 0;
-        pp.innerHTML = pvRow('매도 외화', fmtFx(t2.fx, cur)) + pvRow('매도 금액', fmtWon(pAll)) +
+        var cAll = tradeCost(t2, cur), pAll = t2.fx / cur.unit * pr, pnlAll = sellTradePnl(cAll, pAll, cur), pctAll = cAll > 0 ? pnlAll / cAll * 100 : 0;
+        pp.innerHTML = pvRow(inv ? '재매수 외화' : '매도 외화', fmtFx(t2.fx, cur)) + pvRow(inv ? '재매수 원화' : '매도 금액', fmtWon(pAll)) +
           pvRow('예상 확정 손익', '<span class="' + pnlClass(pnlAll) + '">' + fmtSignedWon(pnlAll) + ' (' + fmtPct(pctAll) + ')</span>') +
-          pvRow('결과', '전액 매도 → 투자 완료로 이동');
+          pvRow('결과', (inv ? '전액 재매수 → 투자 완료로 이동' : '전액 매도 → 투자 완료로 이동'));
         return;
       }
-      var cPart = sellFx / cur.unit * t2.rate, pPart = sellFx / cur.unit * pr, pnlPart = pPart - cPart, pctPart = cPart > 0 ? pnlPart / cPart * 100 : 0;
-      pp.innerHTML = pvRow('매도 외화', fmtFx(sellFx, cur)) + pvRow('매도 금액', fmtWon(pPart)) +
+      var cPart = sellFx / cur.unit * t2.rate, pPart = sellFx / cur.unit * pr, pnlPart = sellTradePnl(cPart, pPart, cur), pctPart = cPart > 0 ? pnlPart / cPart * 100 : 0;
+      pp.innerHTML = pvRow(inv ? '재매수 외화' : '매도 외화', fmtFx(sellFx, cur)) + pvRow(inv ? '재매수 원화' : '매도 금액', fmtWon(pPart)) +
         pvRow('예상 확정 손익', '<span class="' + pnlClass(pnlPart) + '">' + fmtSignedWon(pnlPart) + ' (' + fmtPct(pctPart) + ')</span>') +
-        pvRow('매도 후 잔여', fmtFx(t2.fx - sellFx, cur));
+        pvRow(inv ? '재매수 후 잔여' : '매도 후 잔여', fmtFx(t2.fx - sellFx, cur));
     } else if (st.kind === 'short') {
       var shp = $('shortPreview');
       if (!shp) return;
       var s3 = snap(state.cur), t3 = s3.actives[st.id];
       if (!t3) { shp.innerHTML = warnHtml('거래를 찾을 수 없어요.'); return; }
       var sr2 = toNum(st.shortRate), rr = toNum(st.rebuyRate);
-      if (!(sr2 > 0) || !(rr > 0)) { shp.innerHTML = hintHtml('공매도 환율과 목표 재매수 환율을 입력하면 예상 환차익이 표시됩니다.'); return; }
-      var unitProfit = rnd(sr2 - rr, 2);
+      if (!(sr2 > 0) || !(rr > 0)) { shp.innerHTML = hintHtml(inv ? '선매수 환율과 목표 매도 환율을 입력하면 예상 환차익이 표시됩니다.' : '공매도 환율과 목표 재매수 환율을 입력하면 예상 환차익이 표시됩니다.'); return; }
+      var unitProfit = inv ? rnd(rr - sr2, 2) : rnd(sr2 - rr, 2);
       var before = t3.rate;
-      var after = Math.max(0.01, rnd(before - unitProfit, 2));
-      var actual = rnd(before - after, 2);
-      shp.innerHTML = pvRow('목표 매수 환율', fmtRate(rnd(rr, 2))) +
+      var after = inv ? Math.max(0.01, rnd(before + unitProfit, 2)) : Math.max(0.01, rnd(before - unitProfit, 2));
+      var actual = rnd(after - before, 2);
+      shp.innerHTML = pvRow(inv ? '목표 매도 환율' : '목표 매수 환율', fmtRate(rnd(rr, 2))) +
         pvRow('예상 환차익', '<span class="' + pnlClass(unitProfit) + '">' + fmtSignedRate(unitProfit) + '</span>') +
-        pvRow('매수 후 예상 평단', fmtRate(after) + ' <span class="quiet small">(' + adjDelta(actual) + ')</span>') +
+        pvRow(inv ? '매도 후 예상 평단' : '매수 후 예상 평단', fmtRate(after) + ' <span class="quiet small">(' + adjDelta(inv ? -actual : actual) + ')</span>') +
         pvRow('기존 평단', fmtRate(before));
     } else if (st.kind === 'rebuy') {
       var rbp = $('rebuyPreview');
       if (!rbp) return;
       var s5 = snap(state.cur), t5 = s5.actives[st.id];
-      if (!t5 || !t5.shortPending) { rbp.innerHTML = warnHtml('공매도 진행중인 거래가 아니에요.'); return; }
+      if (!t5 || !t5.shortPending) { rbp.innerHTML = warnHtml(inv ? '선매수 진행중인 거래가 아니에요.' : '공매도 진행중인 거래가 아니에요.'); return; }
       var rr5 = toNum(st.rebuyRate);
-      if (!(rr5 > 0)) { rbp.innerHTML = hintHtml('매수 환율을 입력하면 환차익과 평단 변화가 표시됩니다.'); return; }
+      if (!(rr5 > 0)) { rbp.innerHTML = hintHtml((inv ? '매도' : '매수') + ' 환율을 입력하면 환차익과 평단 변화가 표시됩니다.'); return; }
       var sr5 = t5.shortPending.shortRate;
       var rrr = rnd(rr5, 2);
-      var profit5 = rnd(sr5 - rrr, 2);
       var before5 = t5.rate;
-      var after5 = Math.max(0.01, rnd(before5 - profit5, 2));
-      var actual5 = rnd(before5 - after5, 2);
-      rbp.innerHTML = pvRow('환차익 (공매도 − 매수)', '<span class="' + pnlClass(profit5) + '">' + fmtSignedRate(profit5) + '</span> <span class="quiet small">(' + fmtRate(sr5) + ' − ' + fmtRate(rrr) + ')</span>') +
-        pvRow('평단 변화', fmtRate(before5) + ' → ' + fmtRate(after5) + ' <span class="quiet small">(' + adjDelta(actual5) + ')</span>');
+      var profit5 = inv ? rnd(rrr - sr5, 2) : rnd(sr5 - rrr, 2);
+      var after5 = inv ? Math.max(0.01, rnd(before5 + profit5, 2)) : Math.max(0.01, rnd(before5 - profit5, 2));
+      var actual5 = rnd(after5 - before5, 2);
+      rbp.innerHTML = pvRow(inv ? '환차익 (매도 − 선매수)' : '환차익 (공매도 − 매수)', '<span class="' + pnlClass(profit5) + '">' + fmtSignedRate(profit5) + '</span> <span class="quiet small">(' + (inv ? fmtRate(rrr) + ' − ' + fmtRate(sr5) : fmtRate(sr5) + ' − ' + fmtRate(rrr)) + ')</span>') +
+        pvRow('평단 변화', fmtRate(before5) + ' → ' + fmtRate(after5) + ' <span class="quiet small">(' + adjDelta(inv ? -actual5 : actual5) + ')</span>');
     } else if (st.kind === 'stock') {
       var stp = $('stockPreview');
       if (!stp) return;
@@ -3481,7 +3671,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       var setp = $('setPreview');
       if (!setp) return;
       var cfg = loadCfg(state.cur);
-      setp.innerHTML = pvRow('현재 설정 기준 평가 환율', fmtRate(evalSellRate(cfg.rate, cfg))) +
+      setp.innerHTML = pvRow(inv ? '현재 설정 기준 평가 재매수 환율' : '현재 설정 기준 평가 환율', fmtRate(evalRateFor(cfg.rate, cfg, cur))) +
         pvRow('현재 환율', fmtRate(cfg.rate)) +
         pvRow('1회차 기준 환율', fmtRate(cfg.base)) +
         pvRow('전체 시드', fmtWon(cfg.seed));
@@ -3532,7 +3722,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!res.ok) { showSheetError('abPreview', res.error); return; }
     closeSheet(false);
     render();
-    toast('매수를 등록했어요');
+    toast(CUR[state.cur].inverse ? '매도를 등록했어요' : '매수를 등록했어요');
   }
   function submitSell() {
     var d = state.sheet;
@@ -3540,19 +3730,20 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!res.ok) { showSheetError('sellPreview', res.error); return; }
     closeSheet(false);
     switchTab('done');
-    toast('매도를 기록했어요');
+    toast(CUR[state.cur].inverse ? '재매수를 기록했어요' : '매도를 기록했어요');
   }
   function submitPartial() {
     var d = state.sheet;
     var res = partialSell(state.cur, d.id, d.fx, d.rate, d.date);
     if (!res.ok) { showSheetError('psPreview', res.error); return; }
     closeSheet(false);
+    var inv = !!CUR[state.cur].inverse;
     if (res.full) {
       switchTab('done');
-      toast('전액 매도되어 투자 완료로 이동했어요');
+      toast(inv ? '전액 재매수되어 투자 완료로 이동했어요' : '전액 매도되어 투자 완료로 이동했어요');
     } else {
       render();
-      toast('분할 매도를 기록했어요');
+      toast(inv ? '분할 재매수를 기록했어요' : '분할 매도를 기록했어요');
     }
   }
   function submitShort() {
@@ -3562,7 +3753,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!res.ok) { showSheetError('shortPreview', res.error); return; }
     render();
     openSheet('trade', id);
-    toast('공매도 진행중으로 기록했어요');
+    toast(CUR[state.cur].inverse ? '선매수 진행중으로 기록했어요' : '공매도 진행중으로 기록했어요');
   }
   function submitRebuy() {
     var d = state.sheet;
@@ -3571,7 +3762,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!res.ok) { showSheetError('rebuyPreview', res.error); return; }
     render();
     openSheet('trade', id);
-    toast('매수 완료 · 기본 진행 중 내역으로 돌아갔어요');
+    toast(CUR[state.cur].inverse ? '매도 완료 · 기본 진행 중 내역으로 돌아갔어요' : '매수 완료 · 기본 진행 중 내역으로 돌아갔어요');
   }
   function submitStock() {
     var d = state.sheet;
@@ -3600,9 +3791,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
       if (cs.ok) {
         render();
         openSheet('trade', sh.id);
-        toast('공매도 진행을 취소했어요');
+        toast(CUR[state.cur].inverse ? '선매수 진행을 취소했어요' : '공매도 진행을 취소했어요');
       } else {
-        toast(cs.error || '공매도 진행을 취소하지 못했어요');
+        toast(cs.error || '진행을 취소하지 못했어요');
       }
       return;
     }
@@ -3625,7 +3816,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
       closeSheet(false);
       if (res.ok) {
         switchTab('active');
-        toast(res.mode === 'merged' ? '분할 매도를 되돌려 투자 진행 중으로 합쳤어요' : '투자 진행 중으로 복구했어요');
+        toast(res.mode === 'merged'
+          ? (CUR[state.cur].inverse ? '분할 재매수를 되돌려 투자 진행 중으로 합쳤어요' : '분할 매도를 되돌려 투자 진행 중으로 합쳤어요')
+          : '투자 진행 중으로 복구했어요');
       } else {
         render();
         toast(res.error || '복구하지 못했어요');
@@ -3767,7 +3960,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
 
   /* ---------- navigation ---------- */
   function switchCurrency(code) {
-    if (code !== 'usd' && code !== 'jpy') return;
+    if (code !== 'usd' && code !== 'krw_usd' && code !== 'jpy') return;
     if (code === state.cur) return;
     state.cur = code;
     ssSet(CUR_SESSION_KEY, code);
@@ -3847,6 +4040,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
 
   /* ---------- event wiring ---------- */
   els.curUsd.addEventListener('click', function () { switchCurrency('usd'); });
+  if (els.curKrwUsd) els.curKrwUsd.addEventListener('click', function () { switchCurrency('krw_usd'); });
   els.curJpy.addEventListener('click', function () { switchCurrency('jpy'); });
   els.tabStatus.addEventListener('click', function () { switchTab('status'); });
   els.tabActive.addEventListener('click', function () { switchTab('active'); });

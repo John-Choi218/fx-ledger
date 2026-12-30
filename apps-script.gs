@@ -11,7 +11,7 @@
  *  4. 장부 웹페이지의 ⚙ 설정 → 구글 시트 동기화에 그 URL을 붙여넣고 [연결 및 불러오기]를 누른다.
  *
  *  · state_json 시트의 A1 셀에 전체 장부 JSON이 저장됩니다.
- *  · USD_진행중 · USD_완료 · JPY_진행중 · JPY_완료 탭은 사람이 보기 쉽게 매번 새로 그려집니다.
+ *  · USD_진행중 · USD_완료 · KRWUSD_진행중 · KRWUSD_완료 · JPY_진행중 · JPY_완료 탭은 사람이 보기 쉽게 매번 새로 그려집니다.
  */
 
 var SPREADSHEET_ID = ''; // 비워 두면 이 스크립트가 붙어 있는 시트(확장 프로그램 → Apps Script)를 사용합니다.
@@ -19,8 +19,10 @@ var SPREADSHEET_ID = ''; // 비워 두면 이 스크립트가 붙어 있는 시�
 var STATE_SHEET_NAME = 'state_json';
 var BASE_FEE_PCT = 1.5;
 var CURRENCIES = [
-  { code: 'usd', tab: 'USD', name: '달러', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333 },
-  { code: 'jpy', tab: 'JPY', name: '엔화', unit: 100, decimals: 0, basis: '100엔', rateDec: 2, fxDec: 0, defaultRate: 821 }
+  { code: 'usd', fxUnit: 'USD', tab: 'USD', name: '달러', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333 },
+  // 원화투자(USD) — 역방향: 달러를 팔아 원화를 확보(매도 진입)한 뒤 환율이 내려가면 재매수(청산)
+  { code: 'krw_usd', fxUnit: 'USD', tab: 'KRWUSD', name: '원화투자(USD)', unit: 1, decimals: 2, basis: '1달러', rateDec: 2, fxDec: 2, defaultRate: 1333, inverse: true },
+  { code: 'jpy', fxUnit: 'JPY', tab: 'JPY', name: '엔화', unit: 100, decimals: 0, basis: '100엔', rateDec: 2, fxDec: 0, defaultRate: 821 }
 ];
 
 /* ---------- entry points ---------- */
@@ -182,6 +184,21 @@ function evalSellRate_(cfg) {
   return num_(cfg.rate, 0) * (1 - spread / 100) * (1 - feePct / 100);
 }
 
+/**
+ * 평가 환율. 일반 통화는 매도 시 적용되는 환율(현재 환율 × 계수),
+ * 역방향(inverse: 원화투자)은 확보 원화로 달러를 되살 때의 평가 재매수 환율(현재 환율 ÷ 계수).
+ * 스프레드 0% · 우대 100%이면 둘 다 현재 환율 그대로입니다.
+ */
+function evalRateFor_(cfg, inverse) {
+  var spread = clamp_(num_(cfg.spread, 0), 0, 100);
+  var waiver = clamp_(num_(cfg.waiver, 0), 0, 100);
+  var feePct = BASE_FEE_PCT * (1 - waiver / 100);
+  var f = (1 - spread / 100) * (1 - feePct / 100);
+  var rate = num_(cfg.rate, 0);
+  if (!(f > 0)) return rate;
+  return inverse ? rate / f : rate * f;
+}
+
 function collectActives_(keys, code) {
   var prefix = 'fx7_' + code + '_active_';
   var out = [];
@@ -266,7 +283,9 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
   sheet.clear();
   sheet.setFrozenRows(0);
 
-  var evalRate = evalSellRate_(cfg);
+  var inv = !!cur.inverse;
+  var fxUnit = cur.fxUnit || cur.tab;
+  var evalRate = evalRateFor_(cfg, inv);
   var totalFx = 0, totalCost = 0, totalValue = 0, stockFx = 0;
   actives.forEach(function (t) {
     totalFx += t.fx;
@@ -274,18 +293,21 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
     totalValue += t.fx / cur.unit * evalRate;
     stockFx += t.stockFx;
   });
-  var pnl = totalFx > 0 ? totalValue - totalCost : 0;
+  // 일반: 평가 손익 = 평가 가치 − 매입 원화 / 역방향: 확보 원화 − 재매수 환산 원화
+  var pnl = totalFx > 0 ? (inv ? totalCost - totalValue : totalValue - totalCost) : 0;
   var pnlPct = totalCost > 0 ? pnl / totalCost * 100 : 0;
 
   sheet.getRange('A1').setValue(cur.tab + ' ' + cur.name + ' 진행 중 거래').setFontWeight('bold').setFontSize(14);
   sheet.getRange('A2').setValue(
-    stamp + ' · 현재 환율 ' + cfg.rate + '원/' + cur.basis + ' · 평가 환율 ' + rnd_(evalRate, 2) + '원/' + cur.basis +
-    ' · 진행 중 ' + actives.length + '건 · 보유 ' + cur.tab + ' ' + fxText_(totalFx, cur) +
-    ' · 매입 ' + wonText_(totalCost) + ' · 평가 손익 ' + signedWonText_(pnl) + ' (' + pctText_(pnlPct) + ')' +
-    (stockFx > 0 ? ' · 주식 보유 ' + cur.tab + ' ' + fxText_(stockFx, cur) : '')
+    stamp + ' · 현재 환율 ' + cfg.rate + '원/' + cur.basis + ' · ' + (inv ? '평가 재매수 환율 ' : '평가 환율 ') + rnd_(evalRate, 2) + '원/' + cur.basis +
+    ' · 진행 중 ' + actives.length + '건 · ' + (inv ? '매도 ' : '보유 ') + fxUnit + ' ' + fxText_(totalFx, cur) +
+    ' · ' + (inv ? '확보 ' : '매입 ') + wonText_(totalCost) + ' · 평가 손익 ' + signedWonText_(pnl) + ' (' + pctText_(pnlPct) + ')' +
+    (stockFx > 0 ? ' · 주식 보유 ' + fxUnit + ' ' + fxText_(stockFx, cur) : '')
   ).setFontColor('#6B7280');
 
-  var header = ['매수일', '매수 환율(원/' + cur.basis + ')', '보유 외화(' + cur.tab + ')', '매입 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + cur.tab + ')', '공매도 조정(원)', '메모'];
+  var header = inv
+    ? ['매도일', '매도 환율(원/' + cur.basis + ')', '매도 외화(' + fxUnit + ')', '확보 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + fxUnit + ')', '선매수 조정(원)', '메모']
+    : ['매수일', '매수 환율(원/' + cur.basis + ')', '보유 외화(' + fxUnit + ')', '매입 원화(원)', '평가 손익(원)', '수익률(%)', '주식 보유(' + fxUnit + ')', '공매도 조정(원)', '메모'];
   sheet.getRange(3, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 3, header.length);
 
@@ -295,7 +317,7 @@ function renderActiveTab_(book, cur, cfg, actives, stamp) {
     var rows = actives.map(function (t) {
       var cost = t.fx / cur.unit * t.rate;
       var value = t.fx / cur.unit * evalRate;
-      var p = value - cost;
+      var p = inv ? cost - value : value - cost;
       var pct = cost > 0 ? p / cost * 100 : 0;
       return [
         t.date,
@@ -330,6 +352,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
   sheet.clear();
   sheet.setFrozenRows(0);
 
+  var inv = !!cur.inverse;
+  var fxUnit = cur.fxUnit || cur.tab;
   var totalCost = 0, totalPnl = 0;
   dones.forEach(function (d) { totalCost += d.cost; totalPnl += d.pnl; });
   var totalPct = totalCost > 0 ? totalPnl / totalCost * 100 : 0;
@@ -339,7 +363,9 @@ function renderDoneTab_(book, cur, dones, stamp) {
     stamp + ' · 완료 ' + dones.length + '건 · 확정 손익 ' + signedWonText_(totalPnl) + ' (' + pctText_(totalPct) + ')'
   ).setFontColor('#6B7280');
 
-  var header = ['완료일', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(' + cur.tab + ')', '매입 원화(원)', '매도 금액(원)', '확정 손익(원)', '수익률(%)', '메모'];
+  var header = inv
+    ? ['완료일', '구분', '매도일', '매도가(원)', '재매수가(원)', '수량(' + fxUnit + ')', '확보 원화(원)', '재매수 원화(원)', '확정 손익(원)', '수익률(%)', '메모']
+    : ['완료일', '구분', '매수일', '매수가(원)', '매도가(원)', '수량(' + fxUnit + ')', '매입 원화(원)', '매도 금액(원)', '확정 손익(원)', '수익률(%)', '메모'];
   sheet.getRange(3, 1, 1, header.length).setValues([header]);
   styleHeader_(sheet, 3, header.length);
 
@@ -349,7 +375,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     var rows = dones.map(function (d) {
       return [
         d.sellDate,
-        d.partial ? '분할 매도' : '전액 매도',
+        inv ? (d.partial ? '분할 재매수' : '전액 재매수') : (d.partial ? '분할 매도' : '전액 매도'),
         d.date,
         rnd_(d.buyRate, 2),
         rnd_(d.sellRate, 2),
