@@ -1531,11 +1531,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!Number.isFinite(u) || !(q > 0) || !cur) return NaN;
     return Math.round(u * q / (Number(cur.unit) || 1));
   }
-  // 1단위당 환차익 뒤에 총 원화 환차익을 괄호로 붙입니다: +1.81원 (+337원)
+  // 1단위당 환차익 뒤에 총 원화 환차익을 괄호로 붙입니다: +1.81원 (+337원) — 둘 다 0이면 괄호를 생략합니다.
   function shortProfitHtml(unitProfit, total) {
     var u = Number(unitProfit) || 0;
     var html = '<span class="' + pnlClass(u) + '">' + fmtSignedRate(u) + '</span>';
-    if (Number.isFinite(total)) html += ' <span class="small ' + pnlClass(total) + '">(' + fmtSignedWon(total) + ')</span>';
+    if (Number.isFinite(total) && !(u === 0 && total === 0)) html += ' <span class="small ' + pnlClass(total) + '">(' + fmtSignedWon(total) + ')</span>';
     return html;
   }
   // 이력에 저장한 총 환차익 → 저장된 fx → (구버전 기록) 현재 거래 fx 순으로 계산
