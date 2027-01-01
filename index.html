@@ -2513,6 +2513,22 @@ function renderDoneTab_(book, cur, dones, stamp) {
     }
     els.doneRangeList.innerHTML = items.map(function (d) { return doneRowHtml(d, cur); }).join('');
   }
+  // 진행 중 거래 정렬 기준가(낮을수록 위): 공매도·선매수 진행중은 목표 재매수 환율, 일반 거래는 가이드의 다음 매수가(역방향은 목표 재매수가).
+  // 값이 없거나 계산할 수 없으면 Infinity로 맨 뒤에 둡니다.
+  function activeSortBuyRate(t, cfg, cur) {
+    if (!t) return Infinity;
+    if (t.shortPending) {
+      var rr = Number(t.shortPending.rebuyRate);
+      return rr > 0 && isFinite(rr) ? rr : Infinity;
+    }
+    var tg = guideTargets(t.rate, cfg, cur);
+    return isFinite(tg.buy) && tg.buy > 0 ? tg.buy : Infinity;
+  }
+  function compareActiveAsc(a, b, cfg, cur) {
+    var ak = activeSortBuyRate(a, cfg, cur), bk = activeSortBuyRate(b, cfg, cur);
+    if (ak !== bk) return ak < bk ? -1 : 1; // Infinity가 섞여도 NaN이 나지 않게 부호만 비교합니다.
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id));
+  }
   function renderActive(s) {
     var cur = CUR[state.cur], cfg = s.cfg;
     els.guideBody.hidden = !state.guideOpen;
@@ -2520,11 +2536,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     els.guideSummary.textContent = guideSummaryText(cfg, cur);
     els.guideList.innerHTML = planRounds(cfg, cur).map(function (r) { return guideRowHtml(r, cur); }).join('');
     var actives = Object.keys(s.actives).map(function (id) { return s.actives[id]; });
-    actives.sort(function (a, b) {
-      var ap = a.shortPending ? 1 : 0, bp = b.shortPending ? 1 : 0;
-      if (ap !== bp) return ap - bp;
-      return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id));
-    });
+    actives.sort(function (a, b) { return compareActiveAsc(a, b, cfg, cur); });
     els.activeSub.textContent = '진행 중 ' + actives.length + '건';
     if (!actives.length) {
       els.activeList.innerHTML = cur.inverse
@@ -4208,6 +4220,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
     shortHistoryProfit: shortHistoryProfit,
     planRounds: planRounds,
     guideTargets: guideTargets,
+    activeSortBuyRate: activeSortBuyRate,
+    compareActiveAsc: compareActiveAsc,
     populateInputs: function () { populateInputs(snap(state.cur)); },
     render: render,
     openSheet: openSheet,
