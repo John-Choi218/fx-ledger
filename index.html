@@ -27,6 +27,8 @@
     --danger-on: #FFFFFF;
     --short-text: #FBBF24;
     --short-bg: rgb(251 191 36 / .14);
+    --alert-on-bg: rgb(74 222 128 / .16);
+    --alert-on-line: rgb(74 222 128 / .42);
     --stock-text: #4ADE80;
     --stock-bg: rgb(74 222 128 / .14);
   }
@@ -50,6 +52,8 @@
     --danger-on: #FFFFFF;
     --short-text: #B45309;
     --short-bg: #FDF0DD;
+    --alert-on-bg: #E7F6EC;
+    --alert-on-line: rgb(21 128 61 / .32);
     --stock-text: #15803D;
     --stock-bg: #E7F6EC;
   }
@@ -498,6 +502,33 @@
   .badge-short { color: var(--short-text); background: var(--short-bg); }
   .badge-stock { color: var(--stock-text); background: var(--stock-bg); }
   .trade-top .chev { margin-left: auto; color: var(--faint); width: 16px; height: 16px; }
+  /* 공매도·선매수 타일 알림 ON/OFF 알약: 작은 토글(은은한 초록 = ON, 무음 회색 = OFF) — 터치 영역은 ::before로 넓힙니다. */
+  .short-alert-btn {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 21px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--ok-text);
+    background: var(--alert-on-bg);
+    box-shadow: inset 0 0 0 1px var(--alert-on-line);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .short-alert-btn::before { content: ""; position: absolute; inset: -9px -5px; border-radius: 999px; }
+  .short-alert-btn.is-off { color: var(--faint); background: var(--card); box-shadow: inset 0 0 0 1px rgb(128 128 136 / .28); }
+  .trade-cell.is-alert-off .v { color: var(--faint); }
+  .trade-cell.is-alert-off .k { color: var(--faint); }
   .trade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 10px; }
   .trade-grid.trade-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
   .trade-grid.trade-grid-3 .trade-cell .v { font-size: 13px; }
@@ -1689,7 +1720,8 @@ function renderDoneTab_(book, cur, dones, stamp) {
       shortPending = {
         shortRate: Number(p.shortPending.shortRate),
         rebuyRate: Number(p.shortPending.rebuyRate),
-        date: p.shortPending.date == null ? '' : String(p.shortPending.date)
+        date: p.shortPending.date == null ? '' : String(p.shortPending.date),
+        alertOff: p.shortPending.alertOff === true
       };
     }
     return {
@@ -1972,9 +2004,21 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!(sr > 0) || !(rr > 0)) return { ok: false, error: cur.inverse ? '선매수 환율과 목표 매도 환율을 확인해 주세요.' : '공매도 환율과 목표 재매수 환율을 확인해 주세요.' };
     sr = rnd(sr, 2); rr = rnd(rr, 2);
     var date = typeof dateStr === 'string' && dateStr ? dateStr : todayStr();
-    t.shortPending = { shortRate: sr, rebuyRate: rr, date: date };
+    t.shortPending = { shortRate: sr, rebuyRate: rr, date: date, alertOff: false };
     saveActive(code, t);
     return { ok: true, trade: t, pending: t.shortPending };
+  }
+
+  // 공매도·선매수 진행중 타일의 알림 ON/OFF — 이 내역만 텔레그램 최저 목표가 감시에서 잠시 뺐다가 다시 넣습니다(다른 내역·정렬은 그대로).
+  function toggleShortAlert(code, id) {
+    var cur = CUR[code];
+    var actives = loadActives(code);
+    var t = actives[id];
+    if (!t) return { ok: false, error: '거래를 찾을 수 없어요.' };
+    if (!t.shortPending) return { ok: false, error: cur.inverse ? '선매수 진행중인 거래가 아니에요.' : '공매도 진행중인 거래가 아니에요.' };
+    t.shortPending.alertOff = !t.shortPending.alertOff;
+    saveActive(code, t);
+    return { ok: true, trade: t, alertOff: t.shortPending.alertOff };
   }
 
   function rebuyShortTrade(code, id, rebuyRate, dateStr) {
@@ -2312,6 +2356,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
   function targetCellHtml(line1, line2) {
     return '<span class="trade-cell trade-cell-target">' + line1 + line2 + '</span>';
   }
+  // 공매도·선매수 진행중 타일에만 붙는 알림 토글 알약(기존 복사 아이콘처럼 span role=button — 행 전체 button 안에 들어가므로).
+  function shortAlertBtnHtml(t, sp) {
+    var off = !!(sp && sp.alertOff === true);
+    return '<span class="short-alert-btn' + (off ? ' is-off' : '') + '" data-action="toggle-short-alert" data-id="' + esc(t.id) + '" role="button" aria-pressed="' + (off ? 'false' : 'true') + '" aria-label="' + (off ? '이 내역 알림 다시 켜기' : '이 내역 알림 끄기') + '" title="' + (off ? '눌러서 이 내역 알림 다시 켜기' : '눌러서 이 내역 알림 끄기 · 다음 목표 매수가에 알림') + '">' + (off ? '알림 OFF' : '알림 ON') + '</span>';
+  }
   function targetLineHtml(label, valueHtml) {
     return '<span class="target-line"><span class="k">' + label + '</span><span class="v">' + valueHtml + '</span></span>';
   }
@@ -2325,7 +2374,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
       // 역방향의 선매수: 낮게 사둔 뒤 높은 목표 매도 환율에 파는 2단계
       var spLabel = inv ? '목표 매도 환율' : '목표 매수 환율';
       var spSmall = inv ? '선매수 ' + fmtRate(sp.shortRate) : '공매도 ' + fmtRate(sp.shortRate);
-      rateCell = '<span class="trade-cell"><span class="k">' + spLabel + '</span><span class="v">' + fmtRate(sp.rebuyRate) + '</span><span class="small quiet">' + spSmall + '</span></span>';
+      rateCell = '<span class="trade-cell' + (sp.alertOff === true ? ' is-alert-off' : '') + '"><span class="k">' + spLabel + '</span><span class="v">' + fmtRate(sp.rebuyRate) + '</span><span class="small quiet">' + spSmall + '</span></span>';
       var pendProfit = inv ? rnd(sp.rebuyRate - sp.shortRate, 2) : rnd(sp.shortRate - sp.rebuyRate, 2);
       targetCell = targetCellHtml(targetLineHtml('예상 환차익', shortProfitHtml(pendProfit, shortProfitTotal(pendProfit, t.fx, cur))), '');
     } else {
@@ -2337,10 +2386,11 @@ function renderDoneTab_(book, cur, dones, stamp) {
         : targetCellHtml(targetLineHtml('목표 매도가', fmtRate(tg.target)), targetLineHtml('다음 매수가', fmtRate(tg.next)));
     }
     var fxSub = (t.stockFx || 0) > 1e-9 ? '<span class="small quiet">주식 ' + fmtFx(t.stockFx, cur) + '</span>' : '';
-    return '<button type="button" class="trade-row' + (sp ? ' is-shorting' : '') + '" data-open-active="' + esc(t.id) + '">' +
+    return '<button type="button" class="trade-row' + (sp ? ' is-shorting' : '') + (sp && sp.alertOff === true ? ' is-alert-off' : '') + '" data-open-active="' + esc(t.id) + '">' +
       '<span class="trade-top">' +
         '<span class="trade-date">' + dateDot(t.date) + '</span>' +
         tradeBadgesHtml(t, cur) +
+        (sp ? shortAlertBtnHtml(t, sp) : '') +
         '<svg class="glyph chev" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>' +
       '</span>' +
       '<span class="trade-grid trade-grid-3">' +
@@ -4215,7 +4265,24 @@ function renderDoneTab_(book, cur, dones, stamp) {
     if (!b) return;
     registerPlanRound(Number(b.getAttribute('data-plan-add')));
   });
+  function onToggleShortAlert(id) {
+    var res = toggleShortAlert(state.cur, id);
+    if (!res.ok) { toast(res.error); return; }
+    var inv = !!CUR[state.cur].inverse;
+    render();
+    toast(res.alertOff
+      ? (inv ? '이 선매수 내역 알림을 껐어요' : '이 공매도 내역 알림을 껐어요')
+      : (inv ? '이 선매수 내역 알림을 다시 켰어요' : '이 공매도 내역 알림을 다시 켰어요'));
+  }
   els.activeList.addEventListener('click', function (e) {
+    // 공매도·선매수 타일의 알림 ON/OFF 토글: 카드 전체 클릭(상세 열기)으로 번지지 않게 먼저 처리합니다.
+    var al = e.target && e.target.closest ? e.target.closest('[data-action="toggle-short-alert"]') : null;
+    if (al) {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggleShortAlert(al.getAttribute('data-id'));
+      return;
+    }
     // 보유 외화 숫자 복사 영역: 카드 전체 클릭(상세 열기)으로 번지지 않게 먼저 처리합니다.
     var c = e.target && e.target.closest ? e.target.closest('[data-copy-fx]') : null;
     if (c) {
@@ -4308,6 +4375,7 @@ function renderDoneTab_(book, cur, dones, stamp) {
     shortTrade: shortTrade,
     rebuyShortTrade: rebuyShortTrade,
     cancelShortPending: cancelShortPending,
+    toggleShortAlert: toggleShortAlert,
     settleShortTrade: settleShortTrade,
     shortSettlePreview: shortSettlePreview,
     stockTrade: stockTrade,
